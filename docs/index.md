@@ -39,7 +39,16 @@ docker compose exec api npm run migrate:status   # também: migrate:up, migrate:
 npm run migrate:create -- <descricao>            # cria o arquivo em backend/migrations
 ```
 
-No Windows fora do WSL2 o hot reload por bind mount pode exigir polling.
+No Windows fora do WSL2 o hot reload por bind mount exige polling: defina
+`CHOKIDAR_USEPOLLING=true` no `.env` e recrie o serviço `web` (`docker compose up -d web`).
+
+## Frontend
+
+A SPA roda em `http://localhost:5173`. Em desenvolvimento o Vite faz proxy de `/api`, `/socket.io` e
+`/admin/queues` para a api (`API_PROXY_TARGET`, `http://api:3000` no compose), então os cookies de
+sessão ficam no mesmo host da SPA. O visual segue `design_system/design-system.html`: os tokens
+estão em `frontend/src/styles/globals.css` (as escalas padrão do Tailwind são zeradas, então classes
+fora do design system não são geradas) e os componentes em `frontend/src/components/ui`.
 
 Gate de qualidade, obrigatório ao fim de cada tarefa:
 

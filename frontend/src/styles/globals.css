@@ -1,0 +1,268 @@
+/*
+ * Tokens transpostos de design_system/design-system.html (§22). Os padrões do Tailwind são
+ * zerados (`--x-*: initial`) nos grupos que o DS define: uma classe fora do DS (ex.: `bg-red-500`,
+ * `rounded-md`, `text-xl`) simplesmente não é gerada. Valores arbitrários só com números do DS.
+ */
+@import 'tailwindcss';
+
+@theme {
+  /* Tipografia */
+  --font-*: initial;
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --text-*: initial;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: calc(1 / 0.75);
+  --text-sm: 0.875rem;
+  --text-sm--line-height: calc(1.25 / 0.875);
+  --text-base: 1rem;
+  --text-base--line-height: calc(1.5 / 1);
+  --text-lg: 1.125rem;
+  --text-lg--line-height: calc(1.75 / 1.125);
+  --text-4xl: 2.25rem;
+  --text-4xl--line-height: calc(2.5 / 2.25);
+
+  --font-weight-*: initial;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --leading-*: initial;
+  --leading-snug: 1.375;
+  --leading-relaxed: 1.625;
+
+  /* Cores: escala brand (ação/destaque) e night (fundos). §2.1 do DS. */
+  --color-*: initial;
+  --color-white: #fff;
+
+  --color-brand-200: oklch(86% 0.085 182);
+  --color-brand-300: oklch(70% 0.13 183);
+  --color-brand-400: oklch(60% 0.118 184.704);
+  --color-brand-500: oklch(53% 0.104 186);
+  --color-brand-600: oklch(46% 0.088 187);
+  --color-brand-700: oklch(39% 0.072 188);
+
+  --color-night-950: oklch(15.5% 0.008 190);
+  --color-night-900: oklch(17.8% 0.011 190);
+  --color-night-850: oklch(20.5% 0.015 190);
+  --color-night-800: oklch(22.5% 0.018 189);
+  --color-night-700: #182726;
+
+  /* Estado (D-22): o DS só documenta vermelho/âmbar como pontos da janela de código e no orb
+     âmbar; são os únicos tons quentes disponíveis e passam AA sobre night-900/950. */
+  --color-red: #ff5f57;
+  --color-amber: #f5b44c;
+
+  /* Layout */
+  --spacing: 0.25rem;
+
+  --container-*: initial;
+  --container-xs: 20rem;
+  --container-md: 28rem;
+  --container-xl: 36rem;
+  --container-2xl: 42rem;
+  --container-3xl: 48rem;
+  --container-4xl: 56rem;
+  --container-6xl: 72rem;
+
+  --radius-*: initial;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+  --radius-3xl: 1.5rem;
+
+  --blur-*: initial;
+  --blur-sm: 8px;
+  --blur-md: 12px;
+  --blur-xl: 24px;
+  --blur-2xl: 40px;
+  --blur-3xl: 64px;
+
+  /* Sombras nomeadas (§2.3 do DS: "Sombras") */
+  --shadow-*: initial;
+  --shadow-float: 0 18px 38px -22px rgba(0, 0, 0, 0.95);
+  --shadow-pill: 0 16px 32px -20px rgba(0, 0, 0, 0.95);
+  --shadow-card: 0 18px 50px -28px rgba(0, 0, 0, 0.9);
+  --shadow-panel: 0 30px 80px -40px rgba(0, 0, 0, 0.95);
+  --shadow-glow: 0 30px 80px -40px rgba(0, 150, 137, 0.35);
+  --shadow-card-hover: 0 22px 52px -30px rgba(0, 184, 166, 0.32);
+  --shadow-avatar: 0 10px 30px -8px rgba(0, 0, 0, 0.75);
+  --shadow-primary-rest: 0 0 0 0 rgba(0, 150, 137, 0.45);
+  --shadow-primary: 0 8px 34px -6px rgba(0, 150, 137, 0.55);
+  --shadow-primary-sm: 0 6px 24px -6px rgba(0, 150, 137, 0.6);
+  --shadow-halo: 0 0 0 6px rgba(0, 184, 166, 0.12), 0 0 22px rgba(0, 184, 166, 0.22);
+  --shadow-halo-muted: 0 0 0 6px rgba(255, 255, 255, 0.04);
+
+  /* Movimento (§8 do DS) */
+  --ease-*: initial;
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-expressive: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-card: cubic-bezier(0.33, 0, 0.2, 1);
+
+  --animate-*: initial;
+  --animate-spin: spin 1s linear infinite;
+  --animate-float: float 7s ease-in-out infinite;
+  --animate-float-slow: float 11s ease-in-out infinite;
+  --animate-orb-breathe: orb-breathe 5s ease-in-out infinite;
+  --animate-pulse-glow: pulse-glow 5s ease-in-out infinite;
+  --animate-orbit: orbit 26s linear infinite;
+  --animate-flow-dash: flow-dash 3.4s linear infinite;
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes float {
+    0%,
+    to {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-14px);
+    }
+  }
+  @keyframes orb-breathe {
+    0%,
+    to {
+      scale: 1;
+    }
+    50% {
+      scale: 1.07;
+    }
+  }
+  @keyframes pulse-glow {
+    0%,
+    to {
+      opacity: 0.55;
+      scale: 1;
+    }
+    50% {
+      opacity: 0.9;
+      scale: 1.06;
+    }
+  }
+  @keyframes orbit {
+    to {
+      rotate: 360deg;
+    }
+  }
+  @keyframes flow-dash {
+    0% {
+      stroke-dashoffset: 100px;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+}
+
+/* Camada semântica (§22.2) usada pelos componentes de `components/ui`. */
+:root {
+  --bg: var(--color-night-950);
+  --surface: var(--color-night-900);
+  --surface-raised: var(--color-night-850);
+  /* O DS usa bordas de 1px em branco translúcido (§2.3), não um tom sólido de night. */
+  --border: color-mix(in oklab, var(--color-white) 8%, transparent);
+  --border-strong: color-mix(in oklab, var(--color-white) 15%, transparent);
+  /* Botão primário do DS: brand-400 com texto night-950 (5,3:1), hover brand-300. */
+  --primary: var(--color-brand-400);
+  --primary-hover: var(--color-brand-300);
+  --primary-foreground: var(--color-night-950);
+  --text: var(--color-white);
+  /* white/60 sobre night-950 ≈ 7,3:1 (o white/45 das descrições do DS fica no limite, 4,52:1). */
+  --text-muted: color-mix(in oklab, var(--color-white) 60%, transparent);
+  --focus-ring: var(--color-brand-400);
+  --danger: var(--color-red);
+  --warning: var(--color-amber);
+  --success: var(--color-brand-300);
+}
+
+/* Expõe a camada semântica como utilitários (`bg-surface`, `border-line`, `text-fg-muted`...). */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-fg: var(--text);
+  --color-fg-muted: var(--text-muted);
+  --color-focus: var(--focus-ring);
+  --color-danger: var(--danger);
+  --color-warning: var(--warning);
+  --color-success: var(--success);
+}
+
+/* Utilitários de superfície do DS (`.glow-radial`, `.surface-cta`). */
+@utility glow-radial {
+  background: radial-gradient(60% 60% at 50% 0, #0096894d, #0000 70%);
+}
+
+@utility surface-cta {
+  background:
+    radial-gradient(55% 80% at 50% 0%, #00b8a638, transparent 72%),
+    linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--color-brand-700) 55%, var(--color-night-950)) 0%,
+      var(--color-night-950) 100%
+    );
+}
+
+/* Glow de seção (`bg-[radial-gradient(45%_55%_at_25%_0%,...)]` no DS). */
+@utility glow-section {
+  background: radial-gradient(45% 55% at 25% 0%, rgba(0, 150, 137, 0.2), transparent 70%);
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    scrollbar-color: var(--color-brand-600) var(--color-night-950);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    min-height: 100dvh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: var(--color-brand-400);
+    color: var(--color-night-950);
+  }
+
+  /* Foco visível padrão para links e elementos focáveis que não definem o próprio anel. */
+  :where(a, button, [role='button'], [tabindex]):focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  /* `<dialog>` nativo (Dialog/Drawer): fundo do DS em vez do backdrop preto padrão. */
+  dialog::backdrop {
+    background: color-mix(in oklab, var(--color-night-950) 75%, transparent);
+    backdrop-filter: blur(var(--blur-sm));
+  }
+}
+
+/* §8 do DS: pulse-glow desligado no mobile; prefers-reduced-motion desliga tudo (§21.4). */
+@media (max-width: 767px) {
+  .animate-pulse-glow {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* O spinner é indicador funcional (carregando), não decoração: continua girando. */
+  :not(.animate-spin),
+  ::before,
+  ::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

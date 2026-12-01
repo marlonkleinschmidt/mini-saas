@@ -14,5 +14,6 @@ export * from './schemas/tenants.js';
 export * from './schemas/users.js';
 export type * from './types/auth.js';
 export type * from './types/catalog.js';
+export type * from './types/errors.js';
 export type * from './types/pagination.js';
 export type * from './types/team.js';

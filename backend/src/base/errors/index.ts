@@ -1,9 +1,6 @@
-import type { ErrorCode } from '@mini-saas/shared';
+import type { ErrorCode, ErrorDetail } from '@mini-saas/shared';
 
-export interface ErrorDetail {
-  field: string;
-  message: string;
-}
+export type { ErrorDetail };
 
 // §14.1 / §23.3 — erro de aplicação já no formato da resposta. Mensagens em pt-BR.
 export class AppError extends Error {
