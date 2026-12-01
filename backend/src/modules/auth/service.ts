@@ -24,7 +24,7 @@ import { toUserDTO } from '../users/service.js';
 import { PasswordResetTokenModel } from './password-reset-token.model.js';
 import { RefreshTokenModel } from './refresh-token.model.js';
 import { invalidateUserSession } from './session-state.js';
-import { revokeRefreshTokens } from './sessions.js';
+import { findActiveRefreshFamily, revokeRefreshTokens } from './sessions.js';
 import { signAccessToken } from './tokens.js';
 
 import type { SessionCookies } from './cookies.js';
@@ -392,14 +392,8 @@ export class AuthService {
   ): Promise<string> {
     if (accessSessionId) return accessSessionId;
     if (rawRefreshToken) {
-      const record = await RefreshTokenModel.findOne({
-        tokenHash: sha256(rawRefreshToken),
-        revokedAt: null,
-        expiresAt: mongoose.trusted({ $gt: new Date() }),
-      })
-        .select('familyId')
-        .lean();
-      if (record) return record.familyId;
+      const familyId = await findActiveRefreshFamily(rawRefreshToken);
+      if (familyId) return familyId;
     }
     return ANONYMOUS_CSRF_SESSION;
   }

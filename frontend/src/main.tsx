@@ -4,9 +4,13 @@ import './styles/globals.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router/dom';
+import { z } from 'zod';
 
 import { Providers } from './app/providers';
 import { router } from './app/router';
+
+// Mensagens padrão do Zod em pt-BR (os schemas compartilhados já trazem as próprias na maioria).
+z.config(z.locales.pt());
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {

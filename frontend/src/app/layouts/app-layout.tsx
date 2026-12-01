@@ -11,9 +11,9 @@ import {
 import { Suspense, useState, type FormEvent } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router';
 
-import { Avatar, Drawer, IconButton, Input, PageSkeleton, Skeleton } from '../../components/ui';
+import { Drawer, IconButton, Input, PageSkeleton, Skeleton } from '../../components/ui';
 import { useAuth } from '../../features/auth/components/auth-provider';
-import { ROLE_LABELS } from '../../features/auth/role-labels';
+import { UserMenu } from '../../features/auth/components/user-menu';
 import { cn } from '../../lib/cn';
 
 import { BrandMark } from './brand-mark';
@@ -78,7 +78,11 @@ function QuickSearch() {
   }
 
   return (
-    <form role='search' onSubmit={onSubmit} className='min-w-0 flex-1 sm:max-w-md'>
+    <form
+      role='search'
+      onSubmit={(event) => void onSubmit(event)}
+      className='min-w-0 flex-1 sm:max-w-md'
+    >
       <label htmlFor='busca-rapida' className='sr-only'>
         Buscar produtos
       </label>
@@ -92,23 +96,6 @@ function QuickSearch() {
         leadingIcon={<Search />}
       />
     </form>
-  );
-}
-
-function UserSummary() {
-  const { me } = useAuth();
-  if (!me) return null;
-  return (
-    <div className='flex min-w-0 items-center gap-3'>
-      <div className='hidden min-w-0 text-right md:block'>
-        <p className='truncate text-[13px] font-semibold text-fg'>{me.user.name}</p>
-        <p className='truncate text-xs text-fg-muted'>
-          {me.tenant?.name}
-          {me.user.role && ` · ${ROLE_LABELS[me.user.role]}`}
-        </p>
-      </div>
-      <Avatar name={me.user.name} size='sm' />
-    </div>
   );
 }
 
@@ -149,7 +136,7 @@ export function AppLayout() {
           </IconButton>
           <QuickSearch />
           <div className='ml-auto'>
-            <UserSummary />
+            <UserMenu />
           </div>
         </div>
       </header>

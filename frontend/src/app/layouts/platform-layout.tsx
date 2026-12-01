@@ -1,15 +1,14 @@
 import { Suspense } from 'react';
 import { Outlet } from 'react-router';
 
-import { Avatar, Badge, PageSkeleton } from '../../components/ui';
-import { useAuth } from '../../features/auth/components/auth-provider';
+import { Badge, PageSkeleton } from '../../components/ui';
+import { UserMenu } from '../../features/auth/components/user-menu';
 
 import { BrandMark } from './brand-mark';
 import { SkipLink } from './skip-link';
 
 /** §21.2 — variante simplificada para o superadmin: só topbar e conteúdo. */
 export function PlatformLayout() {
-  const { me } = useAuth();
   return (
     <div className='min-h-dvh'>
       <SkipLink />
@@ -19,14 +18,9 @@ export function PlatformLayout() {
           <Badge variant='outline' className='max-sm:hidden'>
             Plataforma
           </Badge>
-          {me && (
-            <div className='ml-auto flex min-w-0 items-center gap-3'>
-              <span className='hidden truncate text-[13px] font-semibold text-fg sm:block'>
-                {me.user.name}
-              </span>
-              <Avatar name={me.user.name} size='sm' />
-            </div>
-          )}
+          <div className='ml-auto min-w-0'>
+            <UserMenu />
+          </div>
         </div>
       </header>
       <main

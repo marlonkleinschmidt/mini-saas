@@ -1,6 +1,7 @@
-import { lazy } from 'react';
-import { createBrowserRouter } from 'react-router';
+import { lazy, type ComponentType } from 'react';
+import { createBrowserRouter, Navigate } from 'react-router';
 
+import { RedirectIfAuthenticated } from '../features/auth/components/redirect-if-authenticated';
 import { RequireAuth } from '../features/auth/components/require-auth';
 import { RequirePermission } from '../features/auth/components/require-permission';
 
@@ -12,19 +13,40 @@ import { NotFoundPage } from './pages/not-found-page';
 import { RouteErrorPage } from './pages/route-error-page';
 
 // §21.1 — cada página é um chunk (React.lazy); o Suspense com skeleton fica em cada layout.
-const LoginPage = lazy(() =>
-  import('../features/auth/pages/login-page').then((module) => ({ default: module.LoginPage })),
+const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
+  lazy(() => load().then((module) => ({ default: module[name] })));
+
+const LoginPage = page(() => import('../features/auth/pages/login-page'), 'LoginPage');
+const RegisterPage = page(() => import('../features/auth/pages/register-page'), 'RegisterPage');
+const ForgotPasswordPage = page(
+  () => import('../features/auth/pages/forgot-password-page'),
+  'ForgotPasswordPage',
 );
-const ProductsPage = lazy(() =>
-  import('../features/products/pages/products-page').then((module) => ({
-    default: module.ProductsPage,
-  })),
+const ResetPasswordPage = page(
+  () => import('../features/auth/pages/reset-password-page'),
+  'ResetPasswordPage',
 );
-const PlatformPage = lazy(() =>
-  import('../features/platform/pages/platform-page').then((module) => ({
-    default: module.PlatformPage,
-  })),
+const AcceptInvitationPage = page(
+  () => import('../features/auth/pages/accept-invitation-page'),
+  'AcceptInvitationPage',
 );
+const ProductsPage = page(() => import('../features/products/pages/products-page'), 'ProductsPage');
+const ProductDetailPage = page(
+  () => import('../features/products/pages/product-detail-page'),
+  'ProductDetailPage',
+);
+const ProductCreatePage = page(
+  () => import('../features/products/pages/product-form-page'),
+  'ProductCreatePage',
+);
+const ProductEditPage = page(
+  () => import('../features/products/pages/product-form-page'),
+  'ProductEditPage',
+);
+const TeamPage = page(() => import('../features/team/pages/team-page'), 'TeamPage');
+const ProfilePage = page(() => import('../features/settings/pages/profile-page'), 'ProfilePage');
+const CompanyPage = page(() => import('../features/settings/pages/company-page'), 'CompanyPage');
+const PlatformPage = page(() => import('../features/platform/pages/platform-page'), 'PlatformPage');
 
 export const router = createBrowserRouter([
   {
@@ -35,7 +57,19 @@ export const router = createBrowserRouter([
         children: [
           {
             errorElement: <RouteErrorPage />,
-            children: [{ path: 'entrar', element: <LoginPage /> }],
+            children: [
+              {
+                // §21.1 — quem já está logado vai direto para o app.
+                element: <RedirectIfAuthenticated />,
+                children: [
+                  { path: 'entrar', element: <LoginPage /> },
+                  { path: 'cadastro', element: <RegisterPage /> },
+                ],
+              },
+              { path: 'esqueci-senha', element: <ForgotPasswordPage /> },
+              { path: 'redefinir-senha', element: <ResetPasswordPage /> },
+              { path: 'convite', element: <AcceptInvitationPage /> },
+            ],
           },
         ],
       },
@@ -63,7 +97,38 @@ export const router = createBrowserRouter([
             children: [
               {
                 errorElement: <RouteErrorPage />,
-                children: [{ path: 'produtos', element: <ProductsPage /> }],
+                children: [
+                  {
+                    path: 'produtos',
+                    children: [
+                      { index: true, element: <ProductsPage /> },
+                      {
+                        element: <RequirePermission permission='products:create' />,
+                        children: [{ path: 'novo', element: <ProductCreatePage /> }],
+                      },
+                      { path: ':id', element: <ProductDetailPage /> },
+                      {
+                        element: <RequirePermission permission='products:update' />,
+                        children: [{ path: ':id/editar', element: <ProductEditPage /> }],
+                      },
+                    ],
+                  },
+                  {
+                    element: <RequirePermission permission='users:read' />,
+                    children: [{ path: 'equipe', element: <TeamPage /> }],
+                  },
+                  {
+                    path: 'configuracoes',
+                    children: [
+                      { index: true, element: <Navigate to='perfil' replace /> },
+                      { path: 'perfil', element: <ProfilePage /> },
+                      {
+                        element: <RequirePermission permission='tenant:read' />,
+                        children: [{ path: 'empresa', element: <CompanyPage /> }],
+                      },
+                    ],
+                  },
+                ],
               },
             ],
           },

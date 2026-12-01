@@ -1,4 +1,5 @@
 // Componentes do design system (§22.3). Telas importam só daqui.
+export * from './alert';
 export * from './avatar';
 export * from './badge';
 export * from './button';
@@ -18,6 +19,7 @@ export * from './icon-button';
 export * from './input';
 export * from './page-header';
 export * from './pagination';
+export * from './password-input';
 export * from './popover';
 export * from './price-input';
 export * from './progress-bar';

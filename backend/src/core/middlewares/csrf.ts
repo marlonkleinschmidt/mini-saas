@@ -4,6 +4,7 @@
 import { hmacSign, hmacVerify, randomToken, safeEqual } from '../../base/crypto/index.js';
 import { ForbiddenError } from '../../base/errors/index.js';
 import { readCookie } from '../../modules/auth/cookies.js';
+import { findActiveRefreshFamily } from '../../modules/auth/sessions.js';
 import { verifyAccessToken } from '../../modules/auth/tokens.js';
 import { cookieNames, requireConfig } from '../config.js';
 
@@ -54,7 +55,7 @@ export function assertCsrf(req: Request, sessionId: string): void {
   if (!token || !isCsrfTokenValid(token, sessionId)) throw csrfError();
 }
 
-export const csrf: RequestHandler = (req, _res, next) => {
+export const csrf: RequestHandler = async (req, _res, next) => {
   if (
     !MUTATING_METHODS.has(req.method) ||
     EXEMPT_PREFIXES.some((prefix) => req.path.startsWith(prefix))
@@ -64,8 +65,26 @@ export const csrf: RequestHandler = (req, _res, next) => {
   }
   if (DEFERRED_SIGNATURE_PATHS.has(req.path)) {
     if (!readSubmittedToken(req)) throw csrfError();
-  } else {
-    assertCsrf(req, csrfSessionFromAccessToken(req) ?? ANONYMOUS_CSRF_SESSION);
+    next();
+    return;
   }
+  const accessSessionId = csrfSessionFromAccessToken(req);
+  if (accessSessionId) {
+    assertCsrf(req, accessSessionId);
+    next();
+    return;
+  }
+  // Sem access token (ex.: expirou), o `GET /api/auth/csrf` assina para a família de um refresh
+  // ainda válido (D-20). Rotas públicas de /api/auth (login, cadastro...) aceitam esse token ou o
+  // anônimo; o cookie de refresh só viaja para /api/auth.
+  const token = readSubmittedToken(req);
+  if (!token) throw csrfError();
+  if (isCsrfTokenValid(token, ANONYMOUS_CSRF_SESSION)) {
+    next();
+    return;
+  }
+  const rawRefreshToken = readCookie(req, cookieNames.refresh);
+  const familyId = rawRefreshToken ? await findActiveRefreshFamily(rawRefreshToken) : null;
+  if (!familyId || !isCsrfTokenValid(token, familyId)) throw csrfError();
   next();
 };

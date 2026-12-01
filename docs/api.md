@@ -48,7 +48,9 @@ A sessão usa cookies `httpOnly` (nunca `Authorization`). Em produção os nomes
 
 - **CSRF**: toda mutação (`POST`, `PUT`, `PATCH`, `DELETE`) exige o header `X-CSRF-Token` com o
   mesmo valor do cookie `csrf_token`; o token é assinado para a sessão atual (`sid` = família do
-  refresh) ou para a sessão anônima antes do login. Falha → `403 CSRF_INVALID`: chame
+  refresh) ou para a sessão anônima antes do login. Sem access token (ex.: expirado) e com um
+  refresh válido, `GET /api/auth/csrf` assina para a família do refresh, e as rotas públicas de
+  `/api/auth` aceitam esse token ou o anônimo. Falha → `403 CSRF_INVALID`: chame
   `GET /api/auth/csrf` e repita a requisição. Login, register e refresh devolvem um CSRF novo.
 - **Refresh**: em `401 UNAUTHENTICATED`, chame `POST /api/auth/refresh` uma única vez e repita a
   requisição. Cada refresh rotaciona o token; reapresentar um token já usado revoga toda a sessão
