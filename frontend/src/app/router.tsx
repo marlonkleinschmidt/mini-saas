@@ -5,7 +5,7 @@ import { RedirectIfAuthenticated } from '../features/auth/components/redirect-if
 import { RequireAuth } from '../features/auth/components/require-auth';
 import { RequirePermission } from '../features/auth/components/require-permission';
 
-import { AppLayout, AppLayoutSkeleton } from './layouts/app-layout';
+import { AppLayout, AppLayoutSkeleton, type AppRouteHandle } from './layouts/app-layout';
 import { PlatformLayout } from './layouts/platform-layout';
 import { PublicLayout } from './layouts/public-layout';
 import { HomeRedirect } from './pages/home-redirect';
@@ -46,6 +46,7 @@ const ProductEditPage = page(
 const TeamPage = page(() => import('../features/team/pages/team-page'), 'TeamPage');
 const ProfilePage = page(() => import('../features/settings/pages/profile-page'), 'ProfilePage');
 const CompanyPage = page(() => import('../features/settings/pages/company-page'), 'CompanyPage');
+const ChatPage = page(() => import('../features/chat/pages/chat-page'), 'ChatPage');
 const NotificationsPage = page(
   () => import('../features/notifications/pages/notifications-page'),
   'NotificationsPage',
@@ -120,6 +121,16 @@ export const router = createBrowserRouter([
                         element: <RequirePermission permission='products:update' />,
                         children: [{ path: ':id/editar', element: <ProductEditPage /> }],
                       },
+                    ],
+                  },
+                  {
+                    // §21.1 — chat ocupa toda a área do AppLayout (sem rolagem da página).
+                    path: 'chat',
+                    handle: { fullScreen: true } satisfies AppRouteHandle,
+                    element: <RequirePermission permission='chat:use' />,
+                    children: [
+                      { index: true, element: <ChatPage /> },
+                      { path: ':conversationId', element: <ChatPage /> },
                     ],
                   },
                   {

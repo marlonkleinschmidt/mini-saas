@@ -41,3 +41,8 @@ No chat, `step` ∈ `thinking`, `searching_products`, `writing`. Os deltas saem 
 `chat:message.status` com `thinking` marca o recomeço). Ao reconectar, o frontend recarrega
 notificações, tarefas e as mensagens da conversa aberta (eventos emitidos durante a desconexão não
 são reenviados).
+
+Os handlers do chat ficam ativos enquanto a tela `/chat` está aberta. Ao abrir (ou voltar para)
+uma conversa, a timeline é sempre recarregada: a resposta que terminou com o usuário em outra tela
+aparece concluída. Se a tela abrir no meio de uma resposta, o texto parcial salvo no servidor é
+exibido até a conclusão, porque os deltas anteriores não são reenviados.

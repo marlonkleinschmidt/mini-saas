@@ -9,7 +9,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { Suspense, useState, type FormEvent } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router';
+import { NavLink, Outlet, useMatches, useNavigate } from 'react-router';
 
 import { Drawer, IconButton, Input, PageSkeleton, Skeleton } from '../../components/ui';
 import { useAuth } from '../../features/auth/components/auth-provider';
@@ -21,6 +21,11 @@ import { BrandMark } from './brand-mark';
 import { SkipLink } from './skip-link';
 
 import type { Permission } from '@mini-saas/shared';
+
+/** `handle` das rotas filhas: `fullScreen` ocupa toda a área abaixo da topbar (ex.: chat). */
+export interface AppRouteHandle {
+  fullScreen?: boolean;
+}
 
 interface NavItem {
   to: string;
@@ -103,9 +108,12 @@ function QuickSearch() {
 /** §21.2 — sidebar fixa ≥ 1024 px; abaixo disso, drawer pelo botão hambúrguer. */
 export function AppLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const fullScreen = useMatches().some(
+    (match) => (match.handle as AppRouteHandle | undefined)?.fullScreen,
+  );
 
   return (
-    <div className='min-h-dvh lg:pl-64'>
+    <div className={cn('min-h-dvh lg:pl-64', fullScreen && 'flex h-dvh flex-col')}>
       <SkipLink />
 
       <aside className='fixed inset-y-0 left-0 hidden w-64 flex-col border-r border-white/[0.06] bg-night-950 lg:flex'>
@@ -146,7 +154,11 @@ export function AppLayout() {
       <main
         id='conteudo'
         tabIndex={-1}
-        className='mx-auto w-full max-w-6xl px-5 py-8 outline-none sm:px-8 sm:py-10'
+        className={
+          fullScreen
+            ? 'flex min-h-0 flex-1 flex-col outline-none'
+            : 'mx-auto w-full max-w-6xl px-5 py-8 outline-none sm:px-8 sm:py-10'
+        }
       >
         <Suspense fallback={<PageSkeleton />}>
           <Outlet />
