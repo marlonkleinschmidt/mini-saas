@@ -97,6 +97,7 @@ O prompt original contém alguns pontos conflitantes ou incompletos. As decisõe
 | D-17 | URLs do frontend | Rotas visíveis ao usuário em **português** (`/entrar`, `/produtos`); código, nomes de componentes e chaves em inglês. |
 | D-18 | Exclusão de produtos | Exclusão **física** (hard delete) com remoção do vínculo de media; a media órfã é limpa por job agendado. |
 | D-19 | Dependências de tooling fora da §7 | Adicionadas só como devDependencies da raiz: `eslint-plugin-import` (regra `import/order` exigida pela §23.1), `globals` (globais Node/navegador no flat config) e `rimraf` (limpeza de `dist` compatível com Windows, §21.4). |
+| D-20 | Sessão do CSRF fora de `/api/auth` | O cookie de refresh tem `Path=/api/auth`, então a sessão do CSRF (`familyId`) viaja no access token como claim **`sid`** (`{ sub, tid, role, prole?, ver, sid }`). O middleware `csrf` lê o `sid` conferindo a assinatura do JWT (expiração ignorada; quem autentica é o `authenticate`). Em `POST /api/auth/refresh` o access token pode ter expirado: o middleware exige só o double-submit e o fluxo de refresh confere a assinatura contra a `familyId` do token antes de qualquer escrita. `GET /api/auth/csrf` usa o `sid`, senão a família de um refresh válido, senão `anon`. |
 
 ---
 
@@ -662,7 +663,8 @@ Aplicado a todos os schemas de domínio via `createTenantSchema()`.
 
 Queries de plataforma são permitidas apenas em: login/refresh/reset por email, scripts (`seed`, `create-superadmin`, migrations), jobs de manutenção e rotas `/api/platform/*` protegidas por `authorize('platform:*')`.
 ```ts
-await runAsPlatform(() => User.findOne({ email }));
+// a query precisa executar dentro do callback (`.exec()`/`await`): o `await` externo sairia do contexto
+await runAsPlatform(() => User.findOne({ email }).exec());
 await Tenant.find().setOptions({ platform: true });
 ```
 
@@ -684,7 +686,7 @@ await Tenant.find().setOptions({ platform: true });
 ### 11.1 Tokens e cookies
 | Cookie (prod) | Conteúdo | httpOnly | Secure | SameSite | Path | Expiração |
 |---|---|---|---|---|---|---|
-| `__Host-access_token` | JWT HS256 `{ sub, tid, role, prole?, ver }` | ✔ | ✔ | Lax | `/` | 15 min |
+| `__Host-access_token` | JWT HS256 `{ sub, tid, role, prole?, ver, sid }` (`sid` = `familyId`, D-20) | ✔ | ✔ | Lax | `/` | 15 min |
 | `__Secure-refresh_token` | token opaco aleatório (32 bytes base64url) | ✔ | ✔ | Lax | `/api/auth` | 30 dias |
 | `__Host-csrf_token` | token CSRF assinado (legível pelo JS) | ✘ | ✔ | Lax | `/` | igual ao refresh |
 
@@ -2693,22 +2695,23 @@ Procedimento documentado em `docs/backup-restore.md`: (1) escolher o backup, (2)
 > Desvios da Sprint 1: `listQuerySchema`/`Paginated` ficam em `packages/shared` (contrato front/back); `migrate-mongo-config.js` contém só opções estáticas (a CLI é usada apenas em `migrate:create`) e `scripts/migrate.ts` injeta a conexão de `core/config` e executa `up`/`down`/`status`; migrations numeradas `0001-…` (como na §29) em vez de timestamp; `worker.ts`/`scheduler.ts` mínimos (conexões + shutdown) para os serviços do compose subirem, e entrypoints + `create-indexes.ts` antecipados para o target `runtime` da api ser construível (o `runtime` do web depende do `nginx.conf` da Sprint 12); no compose o processo final roda com `exec tsx watch` (via `npm`/`npx` o `sh -c` não repassa o SIGTERM); ioredis 5.x (o BullMQ 5 depende dele); lockfile regenerado com npm 12, pois o npm 11.5 removia os binários de plataforma do esbuild.
 
 ### Sprint 2 — Tenants, usuários e autenticação
-- [ ] `packages/shared`: `objectIdSchema`, `passwordSchema`, schemas de auth (register, login, forgot, reset, accept invite, change password, profile) e DTOs `UserDTO`/`TenantDTO`.
-- [ ] Constantes compartilhadas: papéis, chaves de permissão (§13), códigos de erro.
-- [ ] Módulo `tenants`: model (§12.1) com geração de `slug`, service, schemas.
-- [ ] Módulo `users`: model (§12.2) com plugin de tenant, `select: false` nos campos sensíveis.
-- [ ] Model `refresh_tokens` e `password_reset_tokens` (§12.3, §12.4).
-- [ ] `base/crypto`: `randomToken`, `sha256`, `hmacSign`, `hmacVerify` (`timingSafeEqual`).
-- [ ] Auth service: hash/verify argon2id, emissão de JWT, criação/rotação/revogação de refresh com transação e detecção de reuso (§11.2).
-- [ ] Helpers de cookies (nomes por ambiente, flags) (§11.1).
-- [ ] Middleware `csrf` (double-submit assinado) e rota `GET /api/auth/csrf` (§11.5).
-- [ ] Middleware `authenticate` (JWT + `tokenVersion` + status do tenant com cache 60 s no redis_cache; preenche o ALS) (§10.2).
-- [ ] Middleware `authorize(permission)` lendo o mapeamento dos `permissions.ts` dos módulos.
-- [ ] Rate limits com `rate-limit-redis` (§11.8).
-- [ ] Rotas: register (transação: tenant + owner), login, refresh, logout, logout-all, me, PATCH me, change-password (§14.4).
-- [ ] Migration `0002` com índices de tenants, users, refresh_tokens, password_reset_tokens.
-- [ ] Script `create-superadmin` (§24.2).
-- [ ] Verificação: registrar empresa, login, refresh rotaciona, reuso de refresh revoga família, logout invalida, mutação sem CSRF → 403, 11ª tentativa de login → 429.
+- [x] `packages/shared`: `objectIdSchema`, `passwordSchema`, schemas de auth (register, login, forgot, reset, accept invite, change password, profile) e DTOs `UserDTO`/`TenantDTO`.
+- [x] Constantes compartilhadas: papéis, chaves de permissão (§13), códigos de erro.
+- [x] Módulo `tenants`: model (§12.1) com geração de `slug`, service, schemas.
+- [x] Módulo `users`: model (§12.2) com plugin de tenant, `select: false` nos campos sensíveis.
+- [x] Model `refresh_tokens` e `password_reset_tokens` (§12.3, §12.4).
+- [x] `base/crypto`: `randomToken`, `sha256`, `hmacSign`, `hmacVerify` (`timingSafeEqual`).
+- [x] Auth service: hash/verify argon2id, emissão de JWT, criação/rotação/revogação de refresh com transação e detecção de reuso (§11.2).
+- [x] Helpers de cookies (nomes por ambiente, flags) (§11.1).
+- [x] Middleware `csrf` (double-submit assinado) e rota `GET /api/auth/csrf` (§11.5).
+- [x] Middleware `authenticate` (JWT + `tokenVersion` + status do tenant com cache 60 s no redis_cache; preenche o ALS) (§10.2).
+- [x] Middleware `authorize(permission)` lendo o mapeamento dos `permissions.ts` dos módulos.
+- [x] Rate limits com `rate-limit-redis` (§11.8).
+- [x] Rotas: register (transação: tenant + owner), login, refresh, logout, logout-all, me, PATCH me, change-password (§14.4).
+- [x] Migration `0002` com índices de tenants, users, refresh_tokens, password_reset_tokens.
+- [x] Script `create-superadmin` (§24.2).
+- [x] Verificação: registrar empresa, login, refresh rotaciona, reuso de refresh revoga família, logout invalida, mutação sem CSRF → 403, 11ª tentativa de login → 429.
+> Desvios da Sprint 2: claim `sid` no access token e CSRF do refresh conferido no próprio fluxo (D-20); módulos com arquivos `model.ts`/`service.ts`/`permissions.ts` (models de refresh/reset em `modules/auth/*.model.ts`) e registro central das permissões em `core/permissions.ts`; o "schemas" do módulo tenants é o `tenantNameSchema` compartilhado (as rotas de tenant são da Sprint 3); o `authenticate` usa papel/status do banco (cache 60 s, chaves `u:{userId}:session` e `t:{tenantId}:status`) em vez do `role` do JWT; queries de plataforma usam `.setOptions({ platform: true })` (o exemplo da §10.3 com `runAsPlatform(() => query)` perdia o contexto e foi corrigido); logout revoga a família da sessão atual; refresh inválido e logout limpam os cookies e emitem CSRF anônimo; troca de senha devolve novo access token à sessão atual; login conta só tentativas que falham (`skipSuccessfulRequests`) e os rate limits deixam passar se o redis_cache cair (`passOnStoreError`); `BaseSchemaOptions.hidden` remove campos sensíveis do `toJSON`; `AppError.code` tipado com os códigos compartilhados; `JWT_REFRESH_SECRET` segue sem uso (refresh é opaco + sha256, §11.2).
 
 ### Sprint 3 — Equipe, convites, recuperação de senha e emails
 - [ ] Módulo `emails`: transporte Nodemailer, layout HTML base com cores do DS, templates `welcome`, `invitation`, `password-reset`, `password-changed`, `invitation-accepted` (§19).

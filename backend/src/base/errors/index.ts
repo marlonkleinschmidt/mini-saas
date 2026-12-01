@@ -1,3 +1,5 @@
+import type { ErrorCode } from '@mini-saas/shared';
+
 export interface ErrorDetail {
   field: string;
   message: string;
@@ -7,7 +9,7 @@ export interface ErrorDetail {
 export class AppError extends Error {
   constructor(
     readonly status: number,
-    readonly code: string,
+    readonly code: ErrorCode,
     message: string,
     readonly details?: ErrorDetail[],
   ) {
@@ -23,13 +25,16 @@ export class ValidationError extends AppError {
 }
 
 export class UnauthorizedError extends AppError {
-  constructor(message = 'Sua sessão expirou. Entre novamente.', code = 'UNAUTHENTICATED') {
+  constructor(
+    message = 'Sua sessão expirou. Entre novamente.',
+    code: ErrorCode = 'UNAUTHENTICATED',
+  ) {
     super(401, code, message);
   }
 }
 
 export class ForbiddenError extends AppError {
-  constructor(message = 'Você não tem permissão para esta ação.', code = 'FORBIDDEN') {
+  constructor(message = 'Você não tem permissão para esta ação.', code: ErrorCode = 'FORBIDDEN') {
     super(403, code, message);
   }
 }

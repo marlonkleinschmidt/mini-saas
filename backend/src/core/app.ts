@@ -11,10 +11,12 @@ import { config } from './config.js';
 import { healthRouter } from './health.js';
 import { logger } from './logger.js';
 import { corsMiddleware } from './middlewares/cors.js';
+import { csrf } from './middlewares/csrf.js';
 import { errorHandler } from './middlewares/error-handler.js';
 import { hostCheck } from './middlewares/host-check.js';
 import { notFound } from './middlewares/not-found.js';
 import { requestContext } from './middlewares/request-context.js';
+import { registerRoutes } from './routes.js';
 
 export function createApp(): Express {
   const app = express();
@@ -67,7 +69,13 @@ export function createApp(): Express {
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
 
-  // 8–10. CSRF, rotas dos módulos e Bull Board entram nas próximas sprints (§29).
+  // 8. CSRF em todas as mutações.
+  app.use(csrf);
+
+  // 9. Rotas dos módulos (authenticate + authorize por rota; rate limits específicos).
+  registerRoutes(app);
+
+  // 10. Bull Board entra na Sprint 7.
 
   // 11. Fallback e tratamento de erros.
   app.use(notFound);

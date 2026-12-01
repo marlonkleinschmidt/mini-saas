@@ -2,12 +2,14 @@
 // payload de job validado), nunca de body, query, params ou header.
 import { AsyncLocalStorage } from 'node:async_hooks';
 
+import type { PlatformRole, TenantRole } from '@mini-saas/shared';
+
 export interface RequestContext {
   requestId: string;
   tenantId?: string;
   userId?: string;
-  role?: 'owner' | 'admin' | 'member';
-  platformRole?: 'superadmin';
+  role?: TenantRole;
+  platformRole?: PlatformRole;
   /** Query de plataforma explícita: o plugin de tenant não filtra (§10.3). */
   isPlatform?: boolean;
 }

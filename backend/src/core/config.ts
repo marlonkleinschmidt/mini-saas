@@ -151,6 +151,24 @@ function loadConfig(): AppConfig {
 export const config = loadConfig();
 export const isProduction = config.NODE_ENV === 'production';
 
+// §11.1 — os prefixos __Host-/__Secure- exigem HTTPS: em desenvolvimento (http) ficam sem prefixo.
+export const cookieNames = isProduction
+  ? {
+      access: '__Host-access_token',
+      refresh: '__Secure-refresh_token',
+      csrf: '__Host-csrf_token',
+    }
+  : { access: 'access_token', refresh: 'refresh_token', csrf: 'csrf_token' };
+
+const DURATION_UNIT_MS = { s: 1_000, m: 60_000, h: 3_600_000, d: 86_400_000 } as const;
+
+/** Duração de JWT_ACCESS_TTL (ex.: "15m") em ms — expiração do cookie do access token. */
+export const accessTokenTtlMs =
+  Number.parseInt(config.JWT_ACCESS_TTL, 10) *
+  DURATION_UNIT_MS[config.JWT_ACCESS_TTL.slice(-1) as keyof typeof DURATION_UNIT_MS];
+
+export const refreshTokenTtlMs = config.JWT_REFRESH_TTL_DAYS * DURATION_UNIT_MS.d;
+
 type OptionalKey = {
   [K in keyof AppConfig]-?: undefined extends AppConfig[K] ? K : never;
 }[keyof AppConfig];

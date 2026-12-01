@@ -1,0 +1,9 @@
+// Registro das rotas de todos os módulos (§8, §11.6 passo 9). Rotas fechadas por padrão: cada
+// rota declara `authenticate` + `authorize` (exceto as públicas 🌐 da §14).
+import { authRouter } from '../modules/auth/routes.js';
+
+import type { Express } from 'express';
+
+export function registerRoutes(app: Express): void {
+  app.use('/api/auth', authRouter);
+}
