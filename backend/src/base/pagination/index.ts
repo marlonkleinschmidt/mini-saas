@@ -2,7 +2,7 @@
 import { ValidationError } from '../errors/index.js';
 
 import type { ListQuery, Paginated } from '@mini-saas/shared';
-import type { FilterQuery, Model, SortOrder } from 'mongoose';
+import type { FilterQuery, HydratedDocument, Model, SortOrder } from 'mongoose';
 
 export { listQuerySchema, type ListQuery, type Paginated } from '@mini-saas/shared';
 
@@ -36,7 +36,7 @@ export async function paginate<TDoc>(
   model: Model<TDoc>,
   filter: FilterQuery<TDoc>,
   { page, pageSize, sort }: PaginateOptions,
-): Promise<Paginated<TDoc>> {
+): Promise<Paginated<HydratedDocument<TDoc>>> {
   const [data, total] = await Promise.all([
     model
       .find(filter)

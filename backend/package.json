@@ -21,6 +21,7 @@
   "dependencies": {
     "@mini-saas/shared": "0.0.0",
     "argon2": "0.45.2",
+    "bullmq": "5.81.6",
     "cookie-parser": "1.4.7",
     "cors": "2.8.6",
     "express": "5.3.0",
@@ -30,6 +31,7 @@
     "jsonwebtoken": "9.0.3",
     "migrate-mongo": "14.0.7",
     "mongoose": "8.24.11",
+    "nodemailer": "10.6.2",
     "pino": "10.4.0",
     "pino-http": "11.0.0",
     "rate-limit-redis": "6.0.2",

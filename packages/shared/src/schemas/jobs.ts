@@ -1,0 +1,74 @@
+import { z } from 'zod';
+
+import { INVITABLE_ROLES } from '../constants/roles.js';
+
+import { emailSchema, objectIdSchema } from './common.js';
+
+// §10.4 / §15.3 — payloads dos jobs, validados de novo no worker pelo `createProcessor`.
+// `idempotencyKey` compõe o `jobId` do BullMQ, que não aceita ":" em ids customizados.
+export const baseJobDataSchema = z.object({
+  tenantId: objectIdSchema.optional(),
+  userId: objectIdSchema.optional(),
+  requestId: z.string().min(1).max(100),
+  taskId: objectIdSchema.optional(),
+  idempotencyKey: z
+    .string()
+    .min(1)
+    .max(200)
+    .regex(/^[A-Za-z0-9._-]+$/),
+  platform: z.boolean().optional(),
+});
+
+const text = z.string().min(1).max(200);
+const appLink = z.url({ protocol: /^https?$/ });
+const isoDate = z.iso.datetime();
+
+// §19 — variáveis de cada template (todas escapadas na renderização).
+export const emailVariablesSchemas = {
+  welcome: z.object({ name: text, companyName: text, productsUrl: appLink }).strict(),
+  invitation: z
+    .object({
+      inviterName: text,
+      companyName: text,
+      role: z.enum(INVITABLE_ROLES),
+      acceptUrl: appLink,
+      expiresAt: isoDate,
+    })
+    .strict(),
+  'password-reset': z.object({ name: text, resetUrl: appLink }).strict(),
+  'password-changed': z
+    .object({ name: text, changedAt: isoDate, forgotPasswordUrl: appLink })
+    .strict(),
+  'invitation-accepted': z
+    .object({
+      inviterName: text,
+      memberName: text,
+      memberEmail: emailSchema,
+      companyName: text,
+      teamUrl: appLink,
+    })
+    .strict(),
+} as const;
+
+const emailJob = <T extends keyof typeof emailVariablesSchemas>(template: T) =>
+  baseJobDataSchema.extend({
+    template: z.literal(template),
+    to: emailSchema,
+    variables: emailVariablesSchemas[template],
+  });
+
+// `email.send` (§15.3).
+export const emailJobSchema = z.discriminatedUnion('template', [
+  emailJob('welcome'),
+  emailJob('invitation'),
+  emailJob('password-reset'),
+  emailJob('password-changed'),
+  emailJob('invitation-accepted'),
+]);
+
+export type BaseJobData = z.infer<typeof baseJobDataSchema>;
+export type EmailJobData = z.infer<typeof emailJobSchema>;
+export type EmailVariables<T extends EmailJobData['template']> = Extract<
+  EmailJobData,
+  { template: T }
+>['variables'];

@@ -1,5 +1,6 @@
 // §13 — RBAC. Cada módulo declara o mapeamento papel → permissões no seu `permissions.ts`; este
 // registro junta todos e é a única fonte do `authorize()` e do `GET /api/auth/me`.
+import { invitationsPermissions } from '../modules/invitations/permissions.js';
 import { tenantsPermissions } from '../modules/tenants/permissions.js';
 import { usersPermissions } from '../modules/users/permissions.js';
 
@@ -7,7 +8,11 @@ import type { Permission, PlatformRole, TenantRole } from '@mini-saas/shared';
 
 export type RolePermissions = Partial<Record<TenantRole | PlatformRole, readonly Permission[]>>;
 
-const MODULE_PERMISSIONS: readonly RolePermissions[] = [tenantsPermissions, usersPermissions];
+const MODULE_PERMISSIONS: readonly RolePermissions[] = [
+  invitationsPermissions,
+  tenantsPermissions,
+  usersPermissions,
+];
 
 const byRole = new Map<TenantRole | PlatformRole, ReadonlySet<Permission>>();
 for (const mapping of MODULE_PERMISSIONS) {

@@ -11,3 +11,10 @@ export type TenantStatus = (typeof TENANT_STATUSES)[number];
 
 export const USER_STATUSES = ['active', 'disabled'] as const;
 export type UserStatus = (typeof USER_STATUSES)[number];
+
+// §12.5 — owner não é convidável.
+export const INVITABLE_ROLES = ['admin', 'member'] as const;
+export type InvitableRole = (typeof INVITABLE_ROLES)[number];
+
+export const INVITATION_STATUSES = ['pending', 'accepted', 'revoked', 'expired'] as const;
+export type InvitationStatus = (typeof INVITATION_STATUSES)[number];

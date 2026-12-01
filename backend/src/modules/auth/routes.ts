@@ -1,9 +1,14 @@
-// §14.4 — rotas de autenticação. Públicas: csrf, register, login, refresh (todas as mutações exigem
-// o CSRF, anônimo antes do login). As demais exigem sessão. Forgot/reset e convites: Sprint 3.
+// §14.4 — rotas de autenticação. Públicas: csrf, register, login, refresh, forgot/reset de senha e
+// prévia/aceite de convite (todas as mutações exigem o CSRF, anônimo antes do login). As demais
+// exigem sessão.
 import {
+  acceptInvitationSchema,
   changePasswordSchema,
+  forgotPasswordSchema,
+  invitationTokenParamsSchema,
   loginSchema,
   registerSchema,
+  resetPasswordSchema,
   updateProfileSchema,
 } from '@mini-saas/shared';
 import { Router } from 'express';
@@ -27,6 +32,29 @@ authRouter.post(
 );
 authRouter.post('/login', rateLimits.login, validate({ body: loginSchema }), controller.login);
 authRouter.post('/refresh', rateLimits.refresh, controller.refresh);
+authRouter.post(
+  '/forgot-password',
+  rateLimits.forgotPassword,
+  validate({ body: forgotPasswordSchema }),
+  controller.forgotPassword,
+);
+authRouter.post(
+  '/reset-password',
+  rateLimits.resetPassword,
+  validate({ body: resetPasswordSchema }),
+  controller.resetPassword,
+);
+authRouter.get(
+  '/invitations/:token',
+  validate({ params: invitationTokenParamsSchema }),
+  controller.previewInvitation,
+);
+authRouter.post(
+  '/invitations/accept',
+  rateLimits.acceptInvitation,
+  validate({ body: acceptInvitationSchema }),
+  controller.acceptInvitation,
+);
 
 authRouter.post('/logout', ...requireSession, controller.logout);
 authRouter.post('/logout-all', ...requireSession, controller.logoutAll);

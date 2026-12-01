@@ -59,6 +59,14 @@ export const rateLimits = {
   }),
   register: createLimiter('register', HOUR, 5, clientIp),
   refresh: createLimiter('refresh', MINUTE, 30, clientIp),
+  forgotPassword: createLimiter(
+    'forgot-password',
+    HOUR,
+    5,
+    (req) => `${clientIp(req)}:${bodyEmail(req)}`,
+  ),
+  resetPassword: createLimiter('reset-password', 15 * MINUTE, 10, clientIp),
+  acceptInvitation: createLimiter('accept-invitation', 15 * MINUTE, 10, clientIp),
   /** Demais rotas autenticadas (após `authenticate`). */
   authenticated: createLimiter('user', MINUTE, 300, (req) => req.auth?.userId ?? clientIp(req)),
 };

@@ -2714,16 +2714,17 @@ Procedimento documentado em `docs/backup-restore.md`: (1) escolher o backup, (2)
 > Desvios da Sprint 2: claim `sid` no access token e CSRF do refresh conferido no próprio fluxo (D-20); módulos com arquivos `model.ts`/`service.ts`/`permissions.ts` (models de refresh/reset em `modules/auth/*.model.ts`) e registro central das permissões em `core/permissions.ts`; o "schemas" do módulo tenants é o `tenantNameSchema` compartilhado (as rotas de tenant são da Sprint 3); o `authenticate` usa papel/status do banco (cache 60 s, chaves `u:{userId}:session` e `t:{tenantId}:status`) em vez do `role` do JWT; queries de plataforma usam `.setOptions({ platform: true })` (o exemplo da §10.3 com `runAsPlatform(() => query)` perdia o contexto e foi corrigido); logout revoga a família da sessão atual; refresh inválido e logout limpam os cookies e emitem CSRF anônimo; troca de senha devolve novo access token à sessão atual; login conta só tentativas que falham (`skipSuccessfulRequests`) e os rate limits deixam passar se o redis_cache cair (`passOnStoreError`); `BaseSchemaOptions.hidden` remove campos sensíveis do `toJSON`; `AppError.code` tipado com os códigos compartilhados; `JWT_REFRESH_SECRET` segue sem uso (refresh é opaco + sha256, §11.2).
 
 ### Sprint 3 — Equipe, convites, recuperação de senha e emails
-- [ ] Módulo `emails`: transporte Nodemailer, layout HTML base com cores do DS, templates `welcome`, `invitation`, `password-reset`, `password-changed`, `invitation-accepted` (§19).
-- [ ] `core/queues.ts` com fila `email` e `defaultJobOptions` (§15.2).
-- [ ] `base/jobs/create-processor.ts` (validação, restauração de contexto, idempotência) (§10.4, §15.5).
-- [ ] `worker.ts` inicial com Worker da fila `email` e graceful shutdown (§15.6).
-- [ ] Forgot/reset password com token de uso único e revogação de sessões (§11.4).
-- [ ] Módulo `invitations`: model (§12.5), CRUD, reenvio, revogação, preview público e aceite (cria usuário + login) (§14.7, §14.4).
-- [ ] Módulo `users`: listagem com filtros, alteração de papel e status com as regras da §13 (último owner, sem auto-alteração).
-- [ ] Módulo `tenants`: `GET/PATCH /api/tenant`.
-- [ ] Migration `0003` com índices de invitations.
-- [ ] Verificação no Mailpit: email de boas-vindas, convite (aceitar e entrar), reset de senha (token reutilizado → erro), regras de papel respeitadas.
+- [x] Módulo `emails`: transporte Nodemailer, layout HTML base com cores do DS, templates `welcome`, `invitation`, `password-reset`, `password-changed`, `invitation-accepted` (§19).
+- [x] `core/queues.ts` com fila `email` e `defaultJobOptions` (§15.2).
+- [x] `base/jobs/create-processor.ts` (validação, restauração de contexto, idempotência) (§10.4, §15.5).
+- [x] `worker.ts` inicial com Worker da fila `email` e graceful shutdown (§15.6).
+- [x] Forgot/reset password com token de uso único e revogação de sessões (§11.4).
+- [x] Módulo `invitations`: model (§12.5), CRUD, reenvio, revogação, preview público e aceite (cria usuário + login) (§14.7, §14.4).
+- [x] Módulo `users`: listagem com filtros, alteração de papel e status com as regras da §13 (último owner, sem auto-alteração).
+- [x] Módulo `tenants`: `GET/PATCH /api/tenant`.
+- [x] Migration `0003` com índices de invitations.
+- [x] Verificação no Mailpit: email de boas-vindas, convite (aceitar e entrar), reset de senha (token reutilizado → erro), regras de papel respeitadas.
+> Desvios da Sprint 3: `jobId` dos emails = `email-{idempotencyKey}` (o BullMQ 5 rejeita `:` em ids customizados; `idempotencyKey` restrita a `[A-Za-z0-9._-]`); os services enfileiram direto com `emailService.enqueue` (sem eventos de domínio), e falha ao enfileirar (timeout de 5 s) é logada sem interromper o fluxo de negócio; `createProcessor` cobre validação, contexto e idempotência por marcador (`doneMarker`, `sent:{key}` no redis_cache) com opção `scope` (`tenant`/`any`) — tasks, notificações e eventos ficam para a Sprint 7; forgot-password é processado em segundo plano na api (resposta imediata e idêntica) e um novo pedido invalida os links anteriores; convite `pending` vencido aparece como `expired` e libera o índice único ao criar outro convite para o mesmo email; violação do último owner → `409`, alterar o próprio papel/status → `403`; `GET /api/tenant` devolve `stats.products: 0` até o model de produtos (Sprint 4); `inTransaction` movido para `base/mongoose/transaction.ts`, `paginate` tipado com documentos hidratados e `revokeRefreshTokens` em `modules/auth/sessions.ts`; cores do DS convertidas de oklch para hex nos emails (clientes de email não suportam oklch); dependências `bullmq` 5.81.6 e `nodemailer` 10.6.2 (tipos inclusos).
 
 ### Sprint 4 — Produtos e media (backend)
 - [ ] `packages/shared`: `productInputSchema`, `productListQuerySchema`, `ProductDTO`, schemas de media (§14.8, §14.9).

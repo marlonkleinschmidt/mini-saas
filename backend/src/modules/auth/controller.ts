@@ -20,9 +20,14 @@ import {
 import { authService, type AuthService, type RequestMeta } from './service.js';
 
 import type {
+  AcceptInvitationInput,
   ChangePasswordInput,
+  ForgotPasswordInput,
+  InvitationTokenParams,
   LoginInput,
+  MessageDTO,
   RegisterInput,
+  ResetPasswordInput,
   UpdateProfileInput,
 } from '@mini-saas/shared';
 import type { Request, RequestHandler, Response } from 'express';
@@ -104,6 +109,33 @@ class AuthController extends BaseController<AuthService> {
     const input = req.validated.body as ChangePasswordInput;
     setAccessCookie(res, await this.service.changePassword(getAuth(req), input));
     this.noContent(res);
+  };
+
+  forgotPassword: RequestHandler = (req, res) => {
+    const input = req.validated.body as ForgotPasswordInput;
+    this.service.requestPasswordReset(input, requestMeta(req));
+    const body: MessageDTO = {
+      message:
+        'Se houver uma conta com este email, enviaremos um link para redefinir a senha em instantes.',
+    };
+    this.accepted(res, body);
+  };
+
+  resetPassword: RequestHandler = async (req, res) => {
+    await this.service.resetPassword(req.validated.body as ResetPasswordInput);
+    this.noContent(res);
+  };
+
+  previewInvitation: RequestHandler = async (req, res) => {
+    const { token } = req.validated.params as InvitationTokenParams;
+    this.ok(res, await this.service.previewInvitation(token));
+  };
+
+  acceptInvitation: RequestHandler = async (req, res) => {
+    const input = req.validated.body as AcceptInvitationInput;
+    const { session, cookies } = await this.service.acceptInvitation(input, requestMeta(req));
+    setSessionCookies(res, cookies);
+    this.created(res, session);
   };
 }
 

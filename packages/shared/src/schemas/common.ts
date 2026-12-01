@@ -3,6 +3,10 @@ import { z } from 'zod';
 // §11.9 — ids validados antes do service (inexistente ou de outro tenant → 404 no backend).
 export const objectIdSchema = z.string().regex(/^[0-9a-f]{24}$/i, 'Identificador inválido.');
 
+// Parâmetro de rota `/:id`.
+export const idParamsSchema = z.object({ id: objectIdSchema }).strict();
+export type IdParams = z.infer<typeof idParamsSchema>;
+
 // D-06 — email é o login (único global): sempre normalizado em minúsculas.
 export const emailSchema = z
   .string()

@@ -1,6 +1,7 @@
 // §11 / §14.4 — autenticação: senhas argon2id, access token JWT, refresh opaco com rotação e
-// detecção de reuso, sessões revogáveis. Buscas de plataforma (sem tenant no contexto) só onde a
-// §10.3 permite — login/refresh — ou sobre o próprio superadmin autenticado, sempre comentadas.
+// detecção de reuso, sessões revogáveis, recuperação de senha e aceite de convite. Buscas de
+// plataforma (sem tenant no contexto) só onde a §10.3 permite — login/refresh/reset — ou sobre o
+// próprio superadmin autenticado, sempre comentadas.
 import { randomUUID } from 'node:crypto';
 
 import argon2 from 'argon2';
@@ -9,27 +10,36 @@ import mongoose, { Types, type ClientSession } from 'mongoose';
 import { getContext, runWithContext } from '../../base/context/tenant-context.js';
 import { randomToken, sha256 } from '../../base/crypto/index.js';
 import { ForbiddenError, UnauthorizedError, ValidationError } from '../../base/errors/index.js';
+import { inTransaction } from '../../base/mongoose/transaction.js';
 import { refreshTokenTtlMs } from '../../core/config.js';
 import { logger } from '../../core/logger.js';
 import { ANONYMOUS_CSRF_SESSION, createCsrfToken } from '../../core/middlewares/csrf.js';
 import { permissionsFor } from '../../core/permissions.js';
+import { appLink, emailService } from '../emails/service.js';
+import { invitationsService } from '../invitations/service.js';
 import { tenantsService, toTenantDTO } from '../tenants/service.js';
 import { UserModel, type User, type UserDocument } from '../users/model.js';
 import { toUserDTO } from '../users/service.js';
 
+import { PasswordResetTokenModel } from './password-reset-token.model.js';
 import { RefreshTokenModel } from './refresh-token.model.js';
 import { invalidateUserSession } from './session-state.js';
+import { revokeRefreshTokens } from './sessions.js';
 import { signAccessToken } from './tokens.js';
 
 import type { SessionCookies } from './cookies.js';
 import type { AuthContext } from '../../core/middlewares/authenticate.js';
 import type { TenantDocument } from '../tenants/model.js';
 import type {
+  AcceptInvitationInput,
   AuthSessionDTO,
   ChangePasswordInput,
+  ForgotPasswordInput,
+  InvitationPreviewDTO,
   LoginInput,
   MeDTO,
   RegisterInput,
+  ResetPasswordInput,
   UpdateProfileInput,
   UserDTO,
 } from '@mini-saas/shared';
@@ -41,6 +51,9 @@ const ARGON2_OPTIONS = {
   timeCost: 2,
   parallelism: 1,
 } as const;
+
+// §11.4 / RF-05 — link de redefinição válido por 1 hora.
+const PASSWORD_RESET_TTL_MS = 3600 * 1000;
 
 export interface RequestMeta {
   ip: string;
@@ -86,14 +99,31 @@ const toSessionDTO = (user: UserDocument, tenant: TenantDocument | null): AuthSe
   tenant: tenant && toTenantDTO(tenant),
 });
 
-/** Executa `work` em transação (repetida pelo driver em erros transitórios) e devolve o resultado. */
-async function inTransaction<T>(work: (session: ClientSession) => Promise<T>): Promise<T> {
-  const session = await mongoose.startSession();
-  try {
-    return await session.withTransaction(() => work(session));
-  } finally {
-    await session.endSession();
-  }
+const invalidResetToken = () =>
+  new ValidationError(
+    [
+      {
+        field: 'token',
+        message: 'Este link é inválido ou expirou. Solicite uma nova redefinição.',
+      },
+    ],
+    'Este link de redefinição é inválido ou expirou.',
+  );
+
+type PasswordOwner = Pick<User, 'email' | 'name' | 'tokenVersion'> & { _id: Types.ObjectId };
+
+/** §19 — alerta de segurança após troca/reset (um email por versão de credencial). */
+async function notifyPasswordChanged(user: PasswordOwner): Promise<void> {
+  await emailService.enqueue(
+    'password-changed',
+    user.email,
+    {
+      name: user.name,
+      changedAt: new Date().toISOString(),
+      forgotPasswordUrl: appLink('/esqueci-senha'),
+    },
+    `password-changed-${user._id.toString()}-v${user.tokenVersion}`,
+  );
 }
 
 export class AuthService {
@@ -132,6 +162,20 @@ export class AuthService {
     });
 
     const cookies = await this.issueSession(user, meta);
+    await runWithContext(
+      {
+        ...(getContext() ?? { requestId: 'register' }),
+        tenantId: tenant._id.toString(),
+        userId: user._id.toString(),
+      },
+      () =>
+        emailService.enqueue(
+          'welcome',
+          user.email,
+          { name: user.name, companyName: tenant.name, productsUrl: appLink('/produtos') },
+          `welcome-${user._id.toString()}`,
+        ),
+    );
     return { session: toSessionDTO(user, tenant), cookies };
   }
 
@@ -231,10 +275,7 @@ export class AuthService {
 
   /** Revoga todos os refresh tokens do usuário e invalida todos os access tokens. */
   async logoutAll(auth: AuthContext): Promise<void> {
-    await RefreshTokenModel.updateMany(
-      { userId: auth.userId, revokedAt: null },
-      { revokedAt: new Date() },
-    );
+    await revokeRefreshTokens(auth.userId);
     await UserModel.updateOne({ _id: auth.userId }, { $inc: { tokenVersion: 1 } }).setOptions(
       selfScope(auth),
     );
@@ -281,16 +322,64 @@ export class AuthService {
       .setOptions(selfScope(auth));
     if (!user) throw new UnauthorizedError();
 
-    await RefreshTokenModel.updateMany(
-      {
-        userId: auth.userId,
-        familyId: mongoose.trusted({ $ne: auth.sessionId }),
-        revokedAt: null,
-      },
-      { revokedAt: new Date() },
-    );
+    await revokeRefreshTokens(auth.userId, { exceptFamilyId: auth.sessionId });
     await invalidateUserSession(auth.userId);
+    await notifyPasswordChanged(user);
     return this.accessTokenFor(user, auth.sessionId);
+  }
+
+  /**
+   * RF-05 — responde sempre da mesma forma e no mesmo tempo, exista ou não a conta: o pedido é
+   * processado em segundo plano na própria api (só I/O leve; o email vai para a fila).
+   */
+  requestPasswordReset(input: ForgotPasswordInput, meta: RequestMeta): void {
+    this.createPasswordReset(input.email, meta.ip).catch((err: unknown) => {
+      logger.error({ err }, 'falha ao processar o pedido de redefinição de senha');
+    });
+  }
+
+  /**
+   * §11.4 — consome o token de forma atômica, troca a senha, incrementa `tokenVersion` e revoga
+   * todas as sessões. Token inexistente, expirado ou já usado → 400 no campo `token`.
+   */
+  async resetPassword(input: ResetPasswordInput): Promise<void> {
+    const passwordHash = await hashPassword(input.newPassword);
+    const now = new Date();
+    const record = await PasswordResetTokenModel.findOneAndUpdate(
+      { tokenHash: sha256(input.token), usedAt: null, expiresAt: mongoose.trusted({ $gt: now }) },
+      { usedAt: now },
+    );
+    if (!record) throw invalidResetToken();
+
+    // Reset identificado pelo token de uso único, sem sessão nem tenant no contexto (§10.3).
+    const user = await UserModel.findOneAndUpdate(
+      { _id: record.userId, status: 'active' },
+      { $set: { passwordHash }, $inc: { tokenVersion: 1 } },
+      { new: true },
+    )
+      .select('+tokenVersion')
+      .setOptions({ platform: true });
+    if (!user) throw invalidResetToken();
+
+    const userId = user._id.toString();
+    // Outros links de redefinição ainda pendentes deixam de valer.
+    await PasswordResetTokenModel.updateMany({ userId, usedAt: null }, { usedAt: now });
+    await revokeRefreshTokens(userId);
+    await invalidateUserSession(userId);
+    await notifyPasswordChanged(user);
+  }
+
+  previewInvitation(token: string): Promise<InvitationPreviewDTO> {
+    return invitationsService.preview(token);
+  }
+
+  /** §14.4 — aceita o convite (cria o usuário no tenant do convite) e já inicia a sessão. */
+  async acceptInvitation(input: AcceptInvitationInput, meta: RequestMeta): Promise<AuthResult> {
+    const passwordHash = await hashPassword(input.password);
+    const accepted = await invitationsService.accept(input, passwordHash);
+    const cookies = await this.issueSession(accepted.user, meta);
+    await invitationsService.notifyAccepted(accepted);
+    return { session: toSessionDTO(accepted.user, accepted.tenant), cookies };
   }
 
   /**
@@ -313,6 +402,33 @@ export class AuthService {
       if (record) return record.familyId;
     }
     return ANONYMOUS_CSRF_SESSION;
+  }
+
+  private async createPasswordReset(email: string, ip: string): Promise<void> {
+    // Reset de senha por email: busca global, query de plataforma (§10.3).
+    const user = await UserModel.findOne({ email }).setOptions({ platform: true });
+    if (!user || user.status !== 'active') return;
+    if (user.tenantId) {
+      const tenant = await tenantsService.findById(user.tenantId);
+      if (tenant?.status !== 'active') return;
+    }
+
+    const now = new Date();
+    // Só o link mais recente vale: os anteriores ainda pendentes são marcados como usados.
+    await PasswordResetTokenModel.updateMany({ userId: user._id, usedAt: null }, { usedAt: now });
+    const token = randomToken();
+    const record = await PasswordResetTokenModel.create({
+      userId: user._id,
+      tokenHash: sha256(token),
+      expiresAt: new Date(now.getTime() + PASSWORD_RESET_TTL_MS),
+      requestIp: ip.slice(0, 64),
+    });
+    await emailService.enqueue(
+      'password-reset',
+      user.email,
+      { name: user.name, resetUrl: appLink('/redefinir-senha', { token }) },
+      `password-reset-${record._id.toString()}`,
+    );
   }
 
   private accessTokenFor(user: TokenSubject, familyId: string): string {
