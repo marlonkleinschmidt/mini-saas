@@ -1,5 +1,6 @@
 // §13 — RBAC. Cada módulo declara o mapeamento papel → permissões no seu `permissions.ts`; este
 // registro junta todos e é a única fonte do `authorize()` e do `GET /api/auth/me`.
+import { chatPermissions } from '../modules/chat/permissions.js';
 import { invitationsPermissions } from '../modules/invitations/permissions.js';
 import { mediaPermissions } from '../modules/media/permissions.js';
 import { notificationsPermissions } from '../modules/notifications/permissions.js';
@@ -14,6 +15,7 @@ import type { Permission, PlatformRole, TenantRole } from '@mini-saas/shared';
 export type RolePermissions = Partial<Record<TenantRole | PlatformRole, readonly Permission[]>>;
 
 const MODULE_PERMISSIONS: readonly RolePermissions[] = [
+  chatPermissions,
   invitationsPermissions,
   mediaPermissions,
   notificationsPermissions,

@@ -24,6 +24,7 @@ import type { AuthContext } from '../../core/middlewares/authenticate.js';
 import type {
   Paginated,
   ProductCategoryDTO,
+  ProductSummaryDTO,
   ProductDTO,
   ProductImageDTO,
   ProductInput,
@@ -120,6 +121,36 @@ const emitChanged = (product: ProductDocument, action: ProductChangeAction): voi
   });
 };
 
+/** Busca do agente de IA (§17.2): filtros da listagem + estoque, só produtos ativos. */
+export interface CatalogSearch {
+  q?: string;
+  category?: string;
+  minPriceCents?: number;
+  maxPriceCents?: number;
+  /** Exclui produtos com estoque zerado (sem controle de estoque = disponível). */
+  inStockOnly?: boolean;
+  sort?: 'relevance' | 'price_asc' | 'price_desc' | 'name';
+  limit: number;
+}
+
+const CATALOG_SORT: Record<Exclude<CatalogSearch['sort'], undefined>, string | undefined> = {
+  relevance: undefined,
+  price_asc: 'priceCents',
+  price_desc: '-priceCents',
+  name: 'name',
+};
+
+/** Estatísticas por categoria (preços só dos produtos ativos). */
+export interface CategoryStats {
+  name: string;
+  total: number;
+  active: number;
+  archived: number;
+  activeMinPriceCents: number | null;
+  activeMaxPriceCents: number | null;
+  activeSumPriceCents: number;
+}
+
 const sameId = (a: Types.ObjectId | null, b: Types.ObjectId | null): boolean =>
   a === null || b === null ? a === b : a.equals(b);
 
@@ -151,6 +182,74 @@ export class ProductsService {
       { $project: { _id: 0, name: 1, count: 1 } },
     ]);
     return rows.sort((a, b) => categoryCollator.compare(a.name, b.name));
+  }
+
+  /** §17.2 — `search_products`: produtos ativos do tenant do contexto (busca/filtros no banco). */
+  async searchCatalog(search: CatalogSearch): Promise<{ total: number; items: ProductDocument[] }> {
+    const query: ProductListQuery = {
+      page: 1,
+      pageSize: search.limit,
+      status: 'active',
+      ...(search.q && { q: search.q }),
+      ...(search.category && { category: search.category }),
+      ...(search.minPriceCents !== undefined && { minPriceCents: search.minPriceCents }),
+      ...(search.maxPriceCents !== undefined && { maxPriceCents: search.maxPriceCents }),
+      ...(search.sort && CATALOG_SORT[search.sort] && { sort: CATALOG_SORT[search.sort] }),
+    };
+    const { filter, textSearch } = listFilter(query);
+    if (search.inStockOnly) filter.stock = mongoose.trusted({ $ne: 0 });
+    const result = await paginate(ProductModel, filter, {
+      page: 1,
+      pageSize: search.limit,
+      ...listSort(query, textSearch),
+    });
+    return { total: result.meta.total, items: result.data };
+  }
+
+  /** §17.2 — `get_product_details`: só produto ativo; inexistente, arquivado ou de outro tenant → null. */
+  findActive(id: string): Promise<ProductDocument | null> {
+    return ProductModel.findOne({ _id: id, status: 'active' });
+  }
+
+  /** §17.2 — base de `list_categories` e `get_catalog_stats` (o plugin filtra o tenant). */
+  async categoryStats(category?: string): Promise<CategoryStats[]> {
+    const isActive = { $eq: ['$status', 'active'] };
+    const rows = await ProductModel.aggregate<CategoryStats>([
+      ...(category ? [{ $match: { categoryNormalized: normalizeCategory(category) } }] : []),
+      {
+        $group: {
+          _id: '$categoryNormalized',
+          name: { $min: '$category' },
+          total: { $sum: 1 },
+          active: { $sum: { $cond: [isActive, 1, 0] } },
+          // $min/$max ignoram null: só preços de produtos ativos entram.
+          activeMinPriceCents: { $min: { $cond: [isActive, '$priceCents', null] } },
+          activeMaxPriceCents: { $max: { $cond: [isActive, '$priceCents', null] } },
+          activeSumPriceCents: { $sum: { $cond: [isActive, '$priceCents', 0] } },
+        },
+      },
+      { $addFields: { archived: { $subtract: ['$total', '$active'] } } },
+      { $project: { _id: 0 } },
+    ]);
+    return rows.sort((a, b) => categoryCollator.compare(a.name, b.name));
+  }
+
+  /** Cards dos produtos citados pelo agente (§14.10), por id; produtos excluídos não aparecem. */
+  async summaries(ids: readonly string[]): Promise<Map<string, ProductSummaryDTO>> {
+    if (ids.length === 0) return new Map();
+    const products = await ProductModel.find({ _id: mongoose.trusted({ $in: [...new Set(ids)] }) });
+    return new Map(
+      products.map((product) => [
+        product._id.toString(),
+        {
+          id: product._id.toString(),
+          name: product.name,
+          priceCents: product.priceCents,
+          category: product.category,
+          image: productImage(product),
+        },
+      ]),
+    );
   }
 
   async create(auth: AuthContext, input: ProductInput): Promise<ProductDTO> {

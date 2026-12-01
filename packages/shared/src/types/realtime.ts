@@ -1,3 +1,9 @@
+import type {
+  ChatMessageDeltaPayload,
+  ChatMessageDTO,
+  ChatMessageFailedPayload,
+  ChatMessageStatusPayload,
+} from './chat.js';
 import type { NotificationType } from '../schemas/notifications.js';
 import type { TaskStatus, TaskType } from '../schemas/tasks.js';
 
@@ -56,4 +62,8 @@ export interface ServerToClientEvents {
   'task:updated': (task: TaskDTO) => void;
   'product:changed': (payload: ProductChangedPayload) => void;
   'session:revoked': (payload: SessionRevokedPayload) => void;
+  'chat:message.status': (payload: ChatMessageStatusPayload) => void;
+  'chat:message.delta': (payload: ChatMessageDeltaPayload) => void;
+  'chat:message.completed': (message: ChatMessageDTO) => void;
+  'chat:message.failed': (payload: ChatMessageFailedPayload) => void;
 }

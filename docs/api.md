@@ -97,9 +97,10 @@ A sessão usa cookies `httpOnly` (nunca `Authorization`). Em produção os nomes
 | `POST /api/auth/forgot-password`    | 1 h    | 5      | IP + email                                   |
 | `POST /api/auth/reset-password`     | 15 min | 10     | IP                                           |
 | `POST /api/auth/invitations/accept` | 15 min | 10     | IP                                           |
+| `POST /api/chat` e retry do chat    | 1 min  | 20\*   | usuário                                      |
 | Rotas autenticadas                  | 1 min  | 300    | usuário                                      |
 
-Excedido → `429 RATE_LIMITED` com o header `Retry-After` (segundos).
+Excedido → `429 RATE_LIMITED` com o header `Retry-After` (segundos). \* `CHAT_RATE_LIMIT_PER_MINUTE`.
 
 ## Empresa
 
@@ -210,6 +211,36 @@ Sempre do usuário da sessão (`notifications:own`, todos os papéis); id de out
 - Ordem: mais recentes primeiro. Notificações são apagadas automaticamente após 180 dias.
 - Criar ou marcar como lida emite `notification:new`/`notification:unread-count` para todas as abas
   do usuário (ver [Tempo real](tempo-real.md)).
+
+## Chat com o agente de IA
+
+Conversas e mensagens são sempre do usuário da sessão (`chat:use`: owner, admin e member; nem o
+owner lê conversas de outros). Id de outro usuário ou empresa → `404`.
+
+| Método | Rota                                   | Query/Body                                     | Resposta                                                         |
+| ------ | -------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------- |
+| POST   | `/api/chat`                            | `{ message (1–2000), conversationId? }`        | `202 { data: { conversation, userMessage, assistantMessage } }`  |
+| GET    | `/api/chat/conversations`              | `page`, `pageSize`, `q` (título)               | lista de `conversation`                                          |
+| GET    | `/api/chat/conversations/:id`          | —                                              | `conversation`                                                   |
+| PATCH  | `/api/chat/conversations/:id`          | `{ title (1–120) }`                            | `conversation`                                                   |
+| DELETE | `/api/chat/conversations/:id`          | —                                              | `204` (apaga mensagens e a memória do agente)                    |
+| GET    | `/api/chat/conversations/:id/messages` | `before` (cursor ISO), `limit` (1–50, pad. 30) | `{ data: message[], meta: { hasMore, nextCursor } }`             |
+| POST   | `/api/chat/messages/:id/retry`         | —                                              | `202 { data: message }` (só resposta do assistente com `failed`) |
+
+- `POST /api/chat` não espera o agente: grava a pergunta e a resposta `pending`, enfileira o job
+  `chat.reply` e responde `202`. A resposta chega pelos eventos `chat:message.*`
+  ([Tempo real](tempo-real.md)) e também pode ser lida em `.../messages`. Sem `conversationId`
+  cria uma conversa com título = primeiros 60 caracteres da pergunta.
+- Enquanto a conversa responde (`status: 'responding'`), novo envio, retry ou exclusão nela →
+  `409 CONFLICT` ("Aguarde a resposta anterior terminar.").
+- `conversation`: `{ id, title, lastMessageAt, messageCount, status, createdAt }`; ordem: atividade
+  mais recente primeiro.
+- `message`: `{ id, conversationId, role, content, status, products, error, createdAt, updatedAt }`;
+  `role` ∈ `user`, `assistant`; `status` ∈ `pending`, `streaming`, `completed`, `failed`;
+  `products` são os cards dos produtos citados (`{ id, name, priceCents, category, image }`);
+  `error` traz a mensagem amigável quando a resposta falha.
+- Mensagens vêm em ordem cronológica (mais antiga primeiro). Para carregar as anteriores, repita a
+  chamada com `before = meta.nextCursor` até `hasMore` ser `false`.
 
 ## Tarefas em segundo plano
 

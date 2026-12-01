@@ -8,6 +8,8 @@ import { connectMongo, disconnectMongo } from '../core/mongo.js';
 // Models registrados (import pelo efeito colateral de `model()`).
 import '../modules/auth/password-reset-token.model.js';
 import '../modules/auth/refresh-token.model.js';
+import '../modules/chat/conversation.model.js';
+import '../modules/chat/message.model.js';
 import '../modules/invitations/model.js';
 import '../modules/media/model.js';
 import '../modules/notifications/model.js';

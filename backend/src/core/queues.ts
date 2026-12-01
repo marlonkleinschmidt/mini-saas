@@ -1,7 +1,8 @@
 // §15.1 / §15.2 — filas BullMQ no redis_queue. A api e o worker só enfileiram por aqui; os Workers
 // (consumidores) existem apenas no worker.ts. Instâncias criadas sob demanda e fechadas no shutdown.
-import { Queue, type JobsOptions } from 'bullmq';
+import { Queue, type JobsOptions, type RateLimiterOptions } from 'bullmq';
 
+import { config } from './config.js';
 import { logger } from './logger.js';
 import { redisOptions } from './redis.js';
 
@@ -17,10 +18,18 @@ export const defaultJobOptions: JobsOptions = {
 interface QueueSettings {
   concurrency: number;
   jobOptions: JobsOptions;
+  /** Limite de jobs por janela, aplicado pelos Workers da fila. */
+  limiter?: RateLimiterOptions;
 }
 
 // Tentativas, backoff e concorrência por fila (§15.2).
 export const queueSettings: Record<QueueName, QueueSettings> = {
+  // `chat.reply` (e `ai.catalog-summary` na Sprint 10); o limiter protege a cota da OpenAI.
+  ai: {
+    concurrency: config.WORKER_CONCURRENCY_AI,
+    jobOptions: { attempts: 2, backoff: { type: 'exponential', delay: 5_000 } },
+    limiter: { max: 50, duration: 60_000 },
+  },
   email: {
     concurrency: 5,
     jobOptions: { attempts: 5, backoff: { type: 'exponential', delay: 30_000 } },

@@ -24,13 +24,20 @@ Socket.IO roda no mesmo servidor HTTP da api, em `/socket.io` (mesma origem do f
 
 ## Eventos
 
-| Evento                      | Sala          | Payload                 | No frontend                      |
-| --------------------------- | ------------- | ----------------------- | -------------------------------- |
-| `notification:new`          | `user:{id}`   | notificação             | toast com "Ver detalhes" + lista |
-| `notification:unread-count` | `user:{id}`   | `{ count }`             | badge do sino                    |
-| `task:updated`              | `user:{id}`   | tarefa                  | status/progresso em `/tarefas`   |
-| `product:changed`           | `tenant:{id}` | `{ productId, action }` | recarrega listagem/detalhe       |
-| `session:revoked`           | `user:{id}`   | `{ reason }`            | logout forçado                   |
+| Evento                      | Sala          | Payload                                        | No frontend                       |
+| --------------------------- | ------------- | ---------------------------------------------- | --------------------------------- |
+| `notification:new`          | `user:{id}`   | notificação                                    | toast com "Ver detalhes" + lista  |
+| `notification:unread-count` | `user:{id}`   | `{ count }`                                    | badge do sino                     |
+| `task:updated`              | `user:{id}`   | tarefa                                         | status/progresso em `/tarefas`    |
+| `product:changed`           | `tenant:{id}` | `{ productId, action }`                        | recarrega listagem/detalhe        |
+| `session:revoked`           | `user:{id}`   | `{ reason }`                                   | logout forçado                    |
+| `chat:message.status`       | `user:{id}`   | `{ conversationId, messageId, status, step? }` | "Consultando produtos..."         |
+| `chat:message.delta`        | `user:{id}`   | `{ conversationId, messageId, delta, seq }`    | texto da resposta em streaming    |
+| `chat:message.completed`    | `user:{id}`   | mensagem completa (com `products`)             | substitui a mensagem em streaming |
+| `chat:message.failed`       | `user:{id}`   | `{ conversationId, messageId, error }`         | erro + "Tentar novamente"         |
 
-Os eventos do chat (`chat:message.*`) entram na Sprint 8. Ao reconectar, o frontend recarrega
-notificações e tarefas (eventos emitidos durante a desconexão não são reenviados).
+No chat, `step` ∈ `thinking`, `searching_products`, `writing`. Os deltas saem no máximo a cada
+100 ms; `seq` ordena os pedaços de uma tentativa e recomeça em 0 quando a resposta é refeita (o
+`chat:message.status` com `thinking` marca o recomeço). Ao reconectar, o frontend recarrega
+notificações, tarefas e as mensagens da conversa aberta (eventos emitidos durante a desconexão não
+são reenviados).

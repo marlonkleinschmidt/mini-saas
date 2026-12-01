@@ -31,6 +31,8 @@ export interface ProcessorOptions<TData> {
 export interface ProcessorHelpers {
   /** Progresso 0–100: atualiza o job e a task e publica `task:updated` (no máximo 1×/s). */
   reportProgress: (progress: number) => Promise<void>;
+  /** Abortado quando o BullMQ cancela o job (ex.: shutdown forçado); repassado a chamadas longas. */
+  signal: AbortSignal | undefined;
 }
 
 /** O handler pode devolver o resultado da task (`result` da §12.11). */
@@ -62,7 +64,7 @@ async function setMarker(key: string, ttlSeconds: number): Promise<void> {
 }
 
 /** Esta execução é a última: UnrecoverableError ou tentativas esgotadas (§15.5). */
-const isFinalAttempt = (job: Job, err: unknown): boolean =>
+export const isFinalAttempt = (job: Job, err: unknown): boolean =>
   err instanceof UnrecoverableError || job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
 
 /**
@@ -91,7 +93,7 @@ export function createProcessor<TSchema extends z.ZodType<BaseJobData>>(
   handler: ProcessorHandler<z.output<TSchema>>,
   options: ProcessorOptions<z.output<TSchema>>,
 ): Processor {
-  return async (job: Job) => {
+  return async (job: Job, _token?: string, signal?: AbortSignal) => {
     const parsed = schema.safeParse(job.data);
     if (!parsed.success) {
       logger.error(
@@ -138,6 +140,7 @@ export function createProcessor<TSchema extends z.ZodType<BaseJobData>>(
       try {
         result = await handler(data, job, {
           reportProgress: createProgressReporter(job, task),
+          signal,
         });
       } catch (err) {
         if (task && isFinalAttempt(job, err)) {

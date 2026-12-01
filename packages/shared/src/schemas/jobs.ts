@@ -66,6 +66,15 @@ export const emailJobSchema = z.discriminatedUnion('template', [
   emailJob('invitation-accepted'),
 ]);
 
+// §15.3 / §17.4 — `chat.reply`: sempre de um usuário de um tenant (`jobId = chat-{assistantMessageId}`).
+export const chatReplyJobSchema = baseJobDataSchema.extend({
+  tenantId: objectIdSchema,
+  userId: objectIdSchema,
+  conversationId: objectIdSchema,
+  userMessageId: objectIdSchema,
+  assistantMessageId: objectIdSchema,
+});
+
 // §15.3 — jobs de manutenção (`tokens.cleanup` etc.): agendados pelo scheduler, sempre de plataforma.
 export const maintenanceJobSchema = baseJobDataSchema.extend({ platform: z.literal(true) });
 
@@ -76,3 +85,4 @@ export type EmailVariables<T extends EmailJobData['template']> = Extract<
   { template: T }
 >['variables'];
 export type MaintenanceJobData = z.infer<typeof maintenanceJobSchema>;
+export type ChatReplyJobData = z.infer<typeof chatReplyJobSchema>;

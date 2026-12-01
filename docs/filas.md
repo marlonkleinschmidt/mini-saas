@@ -5,13 +5,16 @@ serviço **worker**, um `Worker` por fila. O serviço **scheduler** apenas regis
 
 ## Filas
 
-| Fila          | Jobs                                                     | Concorrência | Tentativas / backoff |
-| ------------- | -------------------------------------------------------- | ------------ | -------------------- |
-| `email`       | `email.send`                                             | 5            | 5 / exponencial 30 s |
-| `maintenance` | `tokens.cleanup`, `media.orphans-cleanup`, `tasks.prune` | 1            | 3 / exponencial 60 s |
+| Fila          | Jobs                                                                            | Concorrência            | Tentativas / backoff |
+| ------------- | ------------------------------------------------------------------------------- | ----------------------- | -------------------- |
+| `ai`          | `chat.reply`                                                                    | `WORKER_CONCURRENCY_AI` | 2 / exponencial 5 s  |
+| `email`       | `email.send`                                                                    | 5                       | 5 / exponencial 30 s |
+| `maintenance` | `tokens.cleanup`, `media.orphans-cleanup`, `tasks.prune`, `chat.stuck-recovery` | 1                       | 3 / exponencial 60 s |
 
-As filas `ai`, `reports` e `imports` entram com o chat (Sprint 8) e com relatórios/importações
-(Sprint 10).
+A fila `ai` tem `limiter` de 50 jobs por minuto (proteção da cota da OpenAI). O `chat.reply` usa
+`jobId = chat-{id da resposta}` (com um sufixo novo a cada "tentar novamente") e ignora respostas
+que já terminaram. Erros 4xx da OpenAI (exceto 408/409/429) e chave ausente não são repetidos. As
+filas `reports` e `imports` (e o job `ai.catalog-summary`) entram com a Sprint 10.
 
 ## Ciclo de vida de uma tarefa
 
@@ -50,13 +53,12 @@ Aplicados com `upsertJobScheduler` a cada start do serviço (horários em `Ameri
 agendamento removido do código (`modules/maintenance/schedules.ts`) é apagado do Redis no próximo
 deploy.
 
-| Id                      | Job                     | Padrão       | O que faz                                                                            |
-| ----------------------- | ----------------------- | ------------ | ------------------------------------------------------------------------------------ |
-| `tokens-cleanup`        | `tokens.cleanup`        | `15 * * * *` | convites pendentes vencidos → `expired`; apaga refresh tokens revogados há > 7 dias  |
-| `media-orphans-cleanup` | `media.orphans-cleanup` | `30 3 * * *` | apaga arquivos órfãos há > 24 h (disco + registro) e uploads temporários abandonados |
-| `tasks-prune`           | `tasks.prune`           | `0 4 * * *`  | apaga tarefas finalizadas há > 90 dias                                               |
-
-O `chat-stuck-recovery` entra na Sprint 8.
+| Id                      | Job                     | Padrão        | O que faz                                                                            |
+| ----------------------- | ----------------------- | ------------- | ------------------------------------------------------------------------------------ |
+| `tokens-cleanup`        | `tokens.cleanup`        | `15 * * * *`  | convites pendentes vencidos → `expired`; apaga refresh tokens revogados há > 7 dias  |
+| `media-orphans-cleanup` | `media.orphans-cleanup` | `30 3 * * *`  | apaga arquivos órfãos há > 24 h (disco + registro) e uploads temporários abandonados |
+| `tasks-prune`           | `tasks.prune`           | `0 4 * * *`   | apaga tarefas finalizadas há > 90 dias                                               |
+| `chat-stuck-recovery`   | `chat.stuck-recovery`   | `*/5 * * * *` | respostas do chat paradas há > 5 min sem job vivo na fila `ai` → `failed` + evento   |
 
 ## Monitor (Bull Board)
 
