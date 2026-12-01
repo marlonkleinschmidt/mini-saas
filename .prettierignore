@@ -1,0 +1,9 @@
+package-lock.json
+**/dist
+site/
+secrets/
+media/
+PRD.md
+design_system/
+.claude/
+CLAUDE.md

@@ -1,0 +1,25 @@
+{
+  "name": "@mini-saas/backend",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --conditions=development src/server.ts",
+    "build": "rimraf dist && tsc -p tsconfig.build.json",
+    "start": "node dist/server.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "seed": "tsx --conditions=development src/scripts/seed.ts",
+    "create-superadmin": "tsx --conditions=development src/scripts/create-superadmin.ts",
+    "migrate:up": "tsx --conditions=development src/scripts/migrate.ts",
+    "migrate:down": "migrate-mongo down",
+    "migrate:create": "migrate-mongo create"
+  },
+  "dependencies": {
+    "@mini-saas/shared": "0.0.0",
+    "express": "5.3.0"
+  },
+  "devDependencies": {
+    "@types/express": "5.0.6",
+    "tsx": "4.23.15"
+  }
+}

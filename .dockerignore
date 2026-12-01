@@ -1,0 +1,16 @@
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+.env
+.env.*
+!.env.example
+secrets/
+media/
+backups/
+site/
+docs/
+.git
+.claude/
+.vscode/
+.idea/
+*.log

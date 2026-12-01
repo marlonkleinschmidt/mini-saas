@@ -1,0 +1,44 @@
+{
+  "name": "mini-saas",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "backend",
+    "frontend"
+  ],
+  "engines": {
+    "node": ">=24 <25",
+    "npm": ">=10"
+  },
+  "scripts": {
+    "dev": "docker compose up --build",
+    "dev:setup": "node scripts/dev-setup.mjs",
+    "build": "npm run build -w packages/shared && npm run build -w backend && npm run build -w frontend",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "seed": "npm run seed -w backend",
+    "create-superadmin": "npm run create-superadmin -w backend",
+    "migrate:up": "npm run migrate:up -w backend",
+    "migrate:down": "npm run migrate:down -w backend",
+    "migrate:create": "npm run migrate:create -w backend",
+    "docs:serve": "mkdocs serve",
+    "docs:build": "mkdocs build --strict"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@types/node": "24.19.4",
+    "eslint": "9.39.5",
+    "eslint-config-prettier": "10.1.9",
+    "eslint-plugin-import": "2.32.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.14.0",
+    "prettier": "3.10.1",
+    "rimraf": "6.1.4",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0"
+  }
+}

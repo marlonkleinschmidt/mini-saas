@@ -96,6 +96,7 @@ O prompt original contém alguns pontos conflitantes ou incompletos. As decisõe
 | D-16 | Versão da API | Prefixo **`/api`** sem versionamento na v1. |
 | D-17 | URLs do frontend | Rotas visíveis ao usuário em **português** (`/entrar`, `/produtos`); código, nomes de componentes e chaves em inglês. |
 | D-18 | Exclusão de produtos | Exclusão **física** (hard delete) com remoção do vínculo de media; a media órfã é limpa por job agendado. |
+| D-19 | Dependências de tooling fora da §7 | Adicionadas só como devDependencies da raiz: `eslint-plugin-import` (regra `import/order` exigida pela §23.1), `globals` (globais Node/navegador no flat config) e `rimraf` (limpeza de `dist` compatível com Windows, §21.4). |
 
 ---
 
@@ -2656,17 +2657,18 @@ Procedimento documentado em `docs/backup-restore.md`: (1) escolher o backup, (2)
 > Ordem lógica: fundação → segurança/tenant → domínio → frontend → assíncrono/tempo real → IA → extras → produção. Cada sprint termina com `npm run lint && npm run typecheck && npm run build` sem erros e o roteiro de verificação manual da sprint. Marque `[x]` ao concluir. Referências entre parênteses apontam para as seções desta PRD.
 
 ### Sprint 0 — Fundação do monorepo
-- [ ] Criar `package.json` raiz com `workspaces: ['packages/*', 'backend', 'frontend']`, `engines.node: '>=24 <25'`, scripts da §8.1.
-- [ ] Criar `.nvmrc` (`24`), `.editorconfig`, `.gitignore` (inclui `.env`, `.env.*`, `!.env.example`, `secrets/`, `media/`, `dist/`, `site/`), `.dockerignore`.
-- [ ] Configurar `tsconfig.base.json` (strict, ESM, `NodeNext`, `noUncheckedIndexedAccess`).
-- [ ] Configurar Prettier (`singleQuote: true`, `jsxSingleQuote: true`, `printWidth: 100`, `trailingComma: 'all'`).
-- [ ] Configurar ESLint 9 flat config para os três workspaces, incluindo `no-restricted-properties` (`process.env` só em `core/config.ts`) e `no-restricted-imports` (controllers não importam models) (§23.1).
-- [ ] Criar workspace `packages/shared` com build `tsc`, `exports` com condição `development` (§26.2) e `index.ts` vazio exportável.
-- [ ] Criar workspace `backend` (Express 5, TypeScript, `tsx` para dev) com scripts `dev`, `build`, `start`, `typecheck`, `seed`, `create-superadmin`, `migrate:*`.
-- [ ] Criar workspace `frontend` com Vite + React 19 + TS (template), scripts `dev`, `build` (dist limpo), `preview`, `typecheck`.
-- [ ] Rodar `npm install` na raiz e commitar `package-lock.json`.
-- [ ] Criar `.env.example` completo (§9.3) e `scripts/dev-setup.mjs` (gera `.env` de dev e `./secrets/*` com valores aleatórios).
-- [ ] Criar esqueleto do `mkdocs.yml` e `docs/index.md` (§25).
+- [x] Criar `package.json` raiz com `workspaces: ['packages/*', 'backend', 'frontend']`, `engines.node: '>=24 <25'`, scripts da §8.1.
+- [x] Criar `.nvmrc` (`24`), `.editorconfig`, `.gitignore` (inclui `.env`, `.env.*`, `!.env.example`, `secrets/`, `media/`, `dist/`, `site/`), `.dockerignore`.
+- [x] Configurar `tsconfig.base.json` (strict, ESM, `NodeNext`, `noUncheckedIndexedAccess`).
+- [x] Configurar Prettier (`singleQuote: true`, `jsxSingleQuote: true`, `printWidth: 100`, `trailingComma: 'all'`).
+- [x] Configurar ESLint 9 flat config para os três workspaces, incluindo `no-restricted-properties` (`process.env` só em `core/config.ts`) e `no-restricted-imports` (controllers não importam models) (§23.1).
+- [x] Criar workspace `packages/shared` com build `tsc`, `exports` com condição `development` (§26.2) e `index.ts` vazio exportável.
+- [x] Criar workspace `backend` (Express 5, TypeScript, `tsx` para dev) com scripts `dev`, `build`, `start`, `typecheck`, `seed`, `create-superadmin`, `migrate:*`.
+- [x] Criar workspace `frontend` com Vite + React 19 + TS (template), scripts `dev`, `build` (dist limpo), `preview`, `typecheck`.
+- [x] Rodar `npm install` na raiz e commitar `package-lock.json`.
+- [x] Criar `.env.example` completo (§9.3) e `scripts/dev-setup.mjs` (gera `.env` de dev e `./secrets/*` com valores aleatórios).
+- [x] Criar esqueleto do `mkdocs.yml` e `docs/index.md` (§25).
+> Desvios da Sprint 0: `tsconfig.build.json` em `backend` e `packages/shared` (o `tsconfig.json` usa `customConditions: ['development']` para o typecheck ler `packages/shared/src`; o build resolve `dist`); `.gitattributes` (`eol=lf`) para scripts shell funcionarem a partir do Windows; dependências de tooling registradas em D-19.
 
 ### Sprint 1 — Core, base e infraestrutura de desenvolvimento
 - [ ] `core/config.ts` com Zod, convenção `_FILE`, listas CSV, validação de `ALLOWED_HOSTS`/`CORS_ORIGINS`, `requireConfig()` (§9).
