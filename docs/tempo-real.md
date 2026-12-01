@@ -1,0 +1,36 @@
+# Tempo real
+
+Socket.IO roda no mesmo servidor HTTP da api, em `/socket.io` (mesma origem do frontend).
+
+## Arquitetura
+
+- worker e api publicam eventos no canal Redis **`app:events`** (redis_cache) no formato
+  `{ target: { userId?, tenantId? }, event, data }`;
+- cada réplica da api assina o canal e entrega com `io.local.to(sala)`: cada réplica só fala com os
+  próprios sockets, então com N réplicas cada evento chega uma única vez;
+- o `@socket.io/redis-adapter` (também no redis_cache) mantém salas coerentes entre réplicas; em
+  produção o Traefik usa sticky session por cookie.
+
+## Conexão
+
+- O handshake confere `Host` e `Origin` (mesmas regras de `ALLOWED_HOSTS` e `CORS_ORIGINS`) e a
+  sessão pelo cookie do access token: JWT válido, usuário ativo, `tokenVersion` atual e empresa
+  ativa.
+- Recusas: `UNAUTHENTICATED` (o cliente faz um refresh e reconecta) e `TENANT_SUSPENDED`.
+- O servidor coloca o socket nas salas `user:{userId}` e `tenant:{tenantId}`; o cliente não escolhe
+  salas e não envia eventos (ações sempre por REST).
+- A cada 15 minutos as conexões abertas são revalidadas; sessão revogada (sair de todos os
+  dispositivos, troca de senha, desativação) recebe `session:revoked` e é desconectada.
+
+## Eventos
+
+| Evento                      | Sala          | Payload                 | No frontend                      |
+| --------------------------- | ------------- | ----------------------- | -------------------------------- |
+| `notification:new`          | `user:{id}`   | notificação             | toast com "Ver detalhes" + lista |
+| `notification:unread-count` | `user:{id}`   | `{ count }`             | badge do sino                    |
+| `task:updated`              | `user:{id}`   | tarefa                  | status/progresso em `/tarefas`   |
+| `product:changed`           | `tenant:{id}` | `{ productId, action }` | recarrega listagem/detalhe       |
+| `session:revoked`           | `user:{id}`   | `{ reason }`            | logout forçado                   |
+
+Os eventos do chat (`chat:message.*`) entram na Sprint 8. Ao reconectar, o frontend recarrega
+notificações e tarefas (eventos emitidos durante a desconexão não são reenviados).

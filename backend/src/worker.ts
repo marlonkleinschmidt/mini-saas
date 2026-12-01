@@ -1,6 +1,7 @@
-// Entry do worker (§15.6): um Worker BullMQ por fila. Único processo que fala SMTP (e, nas próximas
-// sprints, executa IA, PDF e CSV). No SIGTERM aguarda os jobs ativos (stop_grace_period de 90 s);
-// jobs interrompidos à força ficam "stalled" e são reprocessados (os processadores são idempotentes).
+// Entry do worker (§15.6): um Worker BullMQ por fila. Único processo que fala SMTP e roda os jobs de
+// manutenção (e, nas próximas sprints, executa IA, PDF e CSV). No SIGTERM aguarda os jobs ativos
+// (stop_grace_period de 90 s); jobs interrompidos à força ficam "stalled" e são reprocessados (os
+// processadores são idempotentes).
 import { Worker, type Job, type Processor } from 'bullmq';
 
 import { logger } from './core/logger.js';
@@ -10,11 +11,13 @@ import { closeRedis, getRedisCache, getRedisQueue, pingRedis, redisOptions } fro
 import { handleShutdownSignals } from './core/shutdown.js';
 import { sendEmailProcessor } from './modules/emails/jobs/send-email.js';
 import { closeTransport } from './modules/emails/transport.js';
+import { maintenanceProcessor } from './modules/maintenance/jobs/index.js';
 
 import type { QueueName } from '@mini-saas/shared';
 
 const processors: Record<QueueName, Processor> = {
   email: sendEmailProcessor,
+  maintenance: maintenanceProcessor,
 };
 
 /** Falha final: tentativas esgotadas ou UnrecoverableError (o BullMQ descarta as restantes). */

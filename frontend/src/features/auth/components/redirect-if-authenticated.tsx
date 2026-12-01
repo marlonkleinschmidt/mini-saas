@@ -1,7 +1,8 @@
+import { useEffect } from 'react';
 import { Navigate, Outlet, useSearchParams } from 'react-router';
 
 import { Skeleton } from '../../../components/ui';
-import { safeNextPath } from '../redirect';
+import { isServerPath, safeNextPath } from '../redirect';
 
 import { useAuth } from './auth-provider';
 
@@ -9,8 +10,15 @@ import { useAuth } from './auth-provider';
 export function RedirectIfAuthenticated() {
   const { me, isLoading } = useAuth();
   const [searchParams] = useSearchParams();
+  const next = safeNextPath(searchParams.get('next'));
+  const serverRedirect = Boolean(me) && isServerPath(next);
 
-  if (isLoading) {
+  // Página da api (Bull Board): carregamento completo em vez de navegação do SPA.
+  useEffect(() => {
+    if (serverRedirect) window.location.replace(next);
+  }, [serverRedirect, next]);
+
+  if (isLoading || serverRedirect) {
     return (
       <div role='status' aria-label='Carregando' className='grid gap-4'>
         <Skeleton className='h-7 w-40' />
@@ -19,6 +27,6 @@ export function RedirectIfAuthenticated() {
       </div>
     );
   }
-  if (me) return <Navigate to={safeNextPath(searchParams.get('next'))} replace />;
+  if (me) return <Navigate to={next} replace />;
   return <Outlet />;
 }

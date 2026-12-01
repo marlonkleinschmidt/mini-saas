@@ -7,7 +7,7 @@ import { Alert, Button, FormField, Input, PasswordInput } from '../../../compone
 import { applyApiErrors } from '../../../lib/form';
 import { AuthFooter, AuthHeading, authLinkClasses } from '../components/auth-heading';
 import { useLogin } from '../hooks/use-auth-mutations';
-import { safeNextPath } from '../redirect';
+import { isServerPath, safeNextPath } from '../redirect';
 
 import type { z } from 'zod';
 
@@ -26,7 +26,9 @@ export function LoginPage() {
   const onSubmit = form.handleSubmit(async (values) => {
     try {
       await loginMutation.mutateAsync(values);
-      await navigate(safeNextPath(searchParams.get('next')), { replace: true });
+      const next = safeNextPath(searchParams.get('next'));
+      if (isServerPath(next)) window.location.replace(next);
+      else await navigate(next, { replace: true });
     } catch (error) {
       applyApiErrors(form, error);
     }

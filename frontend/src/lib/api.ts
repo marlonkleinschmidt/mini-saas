@@ -86,6 +86,20 @@ export function onSessionExpired(listener: () => void): () => void {
   return () => sessionExpiredListeners.delete(listener);
 }
 
+/**
+ * Renova a sessão fora de uma requisição HTTP (ex.: handshake do Socket.IO recusado com o access
+ * token expirado). Se o refresh falhar, avisa que a sessão acabou e devolve `false`.
+ */
+export async function renewSession(): Promise<boolean> {
+  try {
+    await refreshSession();
+    return true;
+  } catch {
+    sessionExpiredListeners.forEach((listener) => listener());
+    return false;
+  }
+}
+
 function toApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error;
   if (isAxiosError<ApiErrorBody>(error)) {

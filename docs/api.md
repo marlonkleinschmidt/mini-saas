@@ -194,6 +194,47 @@ outra empresa → `404`.
 - Imagens de produto são visíveis para toda a empresa. Arquivos `private` (relatórios e importações,
   a partir da Sprint 10) só para quem os criou e para owner/admin.
 
+## Notificações
+
+Sempre do usuário da sessão (`notifications:own`, todos os papéis); id de outro usuário → `404`.
+
+| Método | Rota                              | Query/Body                               | Resposta                |
+| ------ | --------------------------------- | ---------------------------------------- | ----------------------- |
+| GET    | `/api/notifications`              | `unread=true\|false`, `page`, `pageSize` | lista de `notification` |
+| GET    | `/api/notifications/unread-count` | —                                        | `{ data: { count } }`   |
+| PATCH  | `/api/notifications/:id/read`     | —                                        | `notification`          |
+| POST   | `/api/notifications/read-all`     | —                                        | `204`                   |
+
+- `notification`: `{ id, type, title, body, link, data, readAt, createdAt }`; `type` ∈
+  `task.completed`, `task.failed`, `invitation.accepted`, `system`; `link` é uma rota do frontend.
+- Ordem: mais recentes primeiro. Notificações são apagadas automaticamente após 180 dias.
+- Criar ou marcar como lida emite `notification:new`/`notification:unread-count` para todas as abas
+  do usuário (ver [Tempo real](tempo-real.md)).
+
+## Tarefas em segundo plano
+
+Sempre do usuário da sessão (`tasks:own`); id de outro usuário → `404`.
+
+| Método | Rota             | Query                                | Resposta        |
+| ------ | ---------------- | ------------------------------------ | --------------- |
+| GET    | `/api/tasks`     | `status`, `type`, `page`, `pageSize` | lista de `task` |
+| GET    | `/api/tasks/:id` | —                                    | `task`          |
+
+- `task`: `{ id, type, status, progress, result, error, createdAt, finishedAt }`; `type` ∈
+  `report.products_pdf`, `import.products_csv`, `ai.catalog_summary`; `status` ∈ `queued`,
+  `running`, `completed`, `failed`; `progress` de 0 a 100.
+- Os disparos (`POST /api/reports/products-pdf`, `POST /api/ai/catalog-summary`,
+  `POST /api/products/import`) entram na Sprint 10 e respondem `202 { data: { task } }`. O mesmo
+  disparo repetido dentro de 1 minuto devolve a mesma tarefa.
+- Ao concluir ou falhar, o usuário recebe uma notificação com link para `/tarefas/:id`; status e
+  progresso chegam em tempo real por `task:updated`.
+
+## Monitor de filas
+
+`/admin/queues` (Bull Board) é restrito ao superadmin (`platform:queues`). Sem sessão ou sem
+permissão, a navegação é levada para `/entrar` e chamadas JSON recebem `401`/`403`. Ações do monitor
+(reprocessar, remover, pausar) só são aceitas com `Origin`/`Referer` da própria aplicação.
+
 ## Emails
 
 Enviados sempre pelo worker (fila `email`, até 5 tentativas com backoff exponencial de 30 s); a api

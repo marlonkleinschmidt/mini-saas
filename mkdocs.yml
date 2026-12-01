@@ -34,3 +34,5 @@ markdown_extensions:
 nav:
   - Visão geral: index.md
   - API: api.md
+  - Filas e agendamentos: filas.md
+  - Tempo real: tempo-real.md

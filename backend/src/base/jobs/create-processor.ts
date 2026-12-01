@@ -1,14 +1,18 @@
 // §10.4 / §15.5 — padroniza os processadores do worker: valida o payload com Zod, restaura o
-// contexto ALS (tenant/usuário/requestId vindos do payload validado, nunca de outra fonte) e aplica
-// a idempotência por marcador. Falhas de validação são definitivas (UnrecoverableError, sem retry).
-// Tarefas (`background_tasks`), notificações e eventos em tempo real entram na Sprint 7.
+// contexto ALS (tenant/usuário/requestId vindos do payload validado, nunca de outra fonte), aplica a
+// idempotência e, quando o job tem `taskId`, conduz o ciclo de vida da `background_tasks`:
+// running → progresso (throttle 1 s) → completed/failed, com notificação e eventos em tempo real.
+// Falhas intermediárias só geram log (o worker registra); a task falha apenas na última tentativa.
 import { UnrecoverableError, type Job, type Processor } from 'bullmq';
 
 import { logger } from '../../core/logger.js';
 import { getRedisCache } from '../../core/redis.js';
+import { tasksService } from '../../modules/tasks/service.js';
 import { runWithContext, type RequestContext } from '../context/tenant-context.js';
+import { AppError } from '../errors/index.js';
 
-import type { BaseJobData } from '@mini-saas/shared';
+import type { BackgroundTaskDocument, TaskResult } from '../../modules/tasks/model.js';
+import type { BaseJobData, TaskErrorDTO } from '@mini-saas/shared';
 import type { z } from 'zod';
 
 export interface ProcessorOptions<TData> {
@@ -23,6 +27,21 @@ export interface ProcessorOptions<TData> {
    */
   doneMarker?: { key: (data: TData) => string; ttlSeconds: number };
 }
+
+export interface ProcessorHelpers {
+  /** Progresso 0–100: atualiza o job e a task e publica `task:updated` (no máximo 1×/s). */
+  reportProgress: (progress: number) => Promise<void>;
+}
+
+/** O handler pode devolver o resultado da task (`result` da §12.11). */
+export type ProcessorHandler<TData> = (
+  data: TData,
+  job: Job,
+  helpers: ProcessorHelpers,
+) => Promise<TaskResult | void>;
+
+const PROGRESS_THROTTLE_MS = 1_000;
+const GENERIC_FAILURE = 'Não foi possível concluir a tarefa. Tente novamente.';
 
 async function hasMarker(key: string): Promise<boolean> {
   try {
@@ -42,9 +61,34 @@ async function setMarker(key: string, ttlSeconds: number): Promise<void> {
   }
 }
 
+/** Esta execução é a última: UnrecoverableError ou tentativas esgotadas (§15.5). */
+const isFinalAttempt = (job: Job, err: unknown): boolean =>
+  err instanceof UnrecoverableError || job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
+
+/**
+ * Mensagem amigável (pt-BR) para o usuário: erros de aplicação e não retentáveis já trazem a
+ * mensagem pensada para a UI; o resto vira mensagem genérica (o detalhe fica só no log).
+ */
+function toTaskError(err: unknown): TaskErrorDTO {
+  if (err instanceof AppError) return { code: err.code, message: err.message };
+  if (err instanceof UnrecoverableError) return { code: 'TASK_FAILED', message: err.message };
+  return { code: 'TASK_FAILED', message: GENERIC_FAILURE };
+}
+
+function createProgressReporter(job: Job, task: BackgroundTaskDocument | null) {
+  let lastPublishedAt = 0;
+  return async (progress: number): Promise<void> => {
+    await job.updateProgress(progress);
+    const now = Date.now();
+    if (!task || (now - lastPublishedAt < PROGRESS_THROTTLE_MS && progress < 100)) return;
+    lastPublishedAt = now;
+    await tasksService.setProgress(task, progress);
+  };
+}
+
 export function createProcessor<TSchema extends z.ZodType<BaseJobData>>(
   schema: TSchema,
-  handler: (data: z.output<TSchema>, job: Job) => Promise<void>,
+  handler: ProcessorHandler<z.output<TSchema>>,
   options: ProcessorOptions<z.output<TSchema>>,
 ): Processor {
   return async (job: Job) => {
@@ -60,6 +104,9 @@ export function createProcessor<TSchema extends z.ZodType<BaseJobData>>(
     if (options.scope === 'tenant' && !data.tenantId && data.platform !== true) {
       throw new UnrecoverableError('Job de tenant sem tenantId.');
     }
+    if (data.taskId && !data.tenantId) {
+      throw new UnrecoverableError('Job de tarefa sem tenantId.');
+    }
 
     const context: RequestContext = {
       requestId: data.requestId,
@@ -74,9 +121,39 @@ export function createProcessor<TSchema extends z.ZodType<BaseJobData>>(
         logger.info({ jobId: job.id, job: job.name }, 'job já processado; ignorado');
         return;
       }
-      await handler(data, job);
-      if (markerKey && options.doneMarker)
+
+      // Busca dentro do contexto: o plugin de tenant filtra pelo tenant do payload.
+      const task = data.taskId ? await tasksService.findForJob(data.taskId) : null;
+      if (data.taskId && !task) {
+        logger.warn({ jobId: job.id, taskId: data.taskId }, 'tarefa do job não existe mais');
+        return;
+      }
+      if (task?.status === 'completed') {
+        logger.info({ jobId: job.id, job: job.name }, 'tarefa já concluída; ignorada');
+        return;
+      }
+      if (task) await tasksService.markRunning(task, job.attemptsMade + 1);
+
+      let result: TaskResult | void;
+      try {
+        result = await handler(data, job, {
+          reportProgress: createProgressReporter(job, task),
+        });
+      } catch (err) {
+        if (task && isFinalAttempt(job, err)) {
+          try {
+            await tasksService.fail(task, toTaskError(err));
+          } catch (failErr) {
+            logger.error({ err: failErr, taskId: data.taskId }, 'falha ao registrar a falha');
+          }
+        }
+        throw err;
+      }
+
+      if (markerKey && options.doneMarker) {
         await setMarker(markerKey, options.doneMarker.ttlSeconds);
+      }
+      if (task) await tasksService.complete(task, result ?? null);
     });
   };
 }

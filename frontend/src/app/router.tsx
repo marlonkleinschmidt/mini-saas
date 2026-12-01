@@ -46,6 +46,15 @@ const ProductEditPage = page(
 const TeamPage = page(() => import('../features/team/pages/team-page'), 'TeamPage');
 const ProfilePage = page(() => import('../features/settings/pages/profile-page'), 'ProfilePage');
 const CompanyPage = page(() => import('../features/settings/pages/company-page'), 'CompanyPage');
+const NotificationsPage = page(
+  () => import('../features/notifications/pages/notifications-page'),
+  'NotificationsPage',
+);
+const TasksPage = page(() => import('../features/tasks/pages/tasks-page'), 'TasksPage');
+const TaskDetailPage = page(
+  () => import('../features/tasks/pages/task-detail-page'),
+  'TaskDetailPage',
+);
 const PlatformPage = page(() => import('../features/platform/pages/platform-page'), 'PlatformPage');
 
 export const router = createBrowserRouter([
@@ -111,6 +120,18 @@ export const router = createBrowserRouter([
                         element: <RequirePermission permission='products:update' />,
                         children: [{ path: ':id/editar', element: <ProductEditPage /> }],
                       },
+                    ],
+                  },
+                  {
+                    element: <RequirePermission permission='notifications:own' />,
+                    children: [{ path: 'notificacoes', element: <NotificationsPage /> }],
+                  },
+                  {
+                    path: 'tarefas',
+                    element: <RequirePermission permission='tasks:own' />,
+                    children: [
+                      { index: true, element: <TasksPage /> },
+                      { path: ':id', element: <TaskDetailPage /> },
                     ],
                   },
                   {

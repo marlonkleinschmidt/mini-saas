@@ -66,9 +66,13 @@ export const emailJobSchema = z.discriminatedUnion('template', [
   emailJob('invitation-accepted'),
 ]);
 
+// §15.3 — jobs de manutenção (`tokens.cleanup` etc.): agendados pelo scheduler, sempre de plataforma.
+export const maintenanceJobSchema = baseJobDataSchema.extend({ platform: z.literal(true) });
+
 export type BaseJobData = z.infer<typeof baseJobDataSchema>;
 export type EmailJobData = z.infer<typeof emailJobSchema>;
 export type EmailVariables<T extends EmailJobData['template']> = Extract<
   EmailJobData,
   { template: T }
 >['variables'];
+export type MaintenanceJobData = z.infer<typeof maintenanceJobSchema>;

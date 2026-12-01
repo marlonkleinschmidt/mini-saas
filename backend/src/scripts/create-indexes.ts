@@ -10,7 +10,9 @@ import '../modules/auth/password-reset-token.model.js';
 import '../modules/auth/refresh-token.model.js';
 import '../modules/invitations/model.js';
 import '../modules/media/model.js';
+import '../modules/notifications/model.js';
 import '../modules/products/model.js';
+import '../modules/tasks/model.js';
 import '../modules/tenants/model.js';
 import '../modules/users/model.js';
 

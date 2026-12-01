@@ -5,7 +5,12 @@ import { cn } from '../../lib/cn';
 
 type ToastVariant = 'success' | 'error' | 'info';
 
-interface ToastItem {
+export interface ToastOptions {
+  /** Ação do aviso (ex.: "Ver" numa notificação); clicar também fecha o aviso. */
+  action?: { label: string; onClick: () => void };
+}
+
+interface ToastItem extends ToastOptions {
   id: number;
   variant: ToastVariant;
   title: string;
@@ -22,9 +27,14 @@ function emit() {
   listeners.forEach((listener) => listener());
 }
 
-function push(variant: ToastVariant, title: string, description?: string): number {
+function push(
+  variant: ToastVariant,
+  title: string,
+  description?: string,
+  options: ToastOptions = {},
+): number {
   const id = nextId++;
-  items = [...items, { id, variant, title, description }].slice(-MAX_VISIBLE);
+  items = [...items, { id, variant, title, description, ...options }].slice(-MAX_VISIBLE);
   emit();
   return id;
 }
@@ -35,9 +45,12 @@ function dismiss(id: number) {
 }
 
 export const toast = {
-  success: (title: string, description?: string) => push('success', title, description),
-  error: (title: string, description?: string) => push('error', title, description),
-  info: (title: string, description?: string) => push('info', title, description),
+  success: (title: string, description?: string, options?: ToastOptions) =>
+    push('success', title, description, options),
+  error: (title: string, description?: string, options?: ToastOptions) =>
+    push('error', title, description, options),
+  info: (title: string, description?: string, options?: ToastOptions) =>
+    push('info', title, description, options),
   dismiss,
 };
 
@@ -87,6 +100,18 @@ function ToastCard({ item }: { item: ToastItem }) {
         <p className='text-[13px] font-semibold text-fg'>{item.title}</p>
         {item.description && (
           <p className='mt-0.5 text-xs leading-relaxed text-fg-muted'>{item.description}</p>
+        )}
+        {item.action && (
+          <button
+            type='button'
+            onClick={() => {
+              item.action?.onClick();
+              dismiss(item.id);
+            }}
+            className='mt-1.5 -ml-1 inline-flex min-h-8 items-center rounded-full px-1 text-xs font-semibold text-brand-300 transition-colors hover:text-brand-200 focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none pointer-coarse:min-h-11'
+          >
+            {item.action.label}
+          </button>
         )}
       </div>
       <button

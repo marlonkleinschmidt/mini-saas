@@ -7,6 +7,7 @@ import { pinoHttp } from 'pino-http';
 
 import { getContext } from '../base/context/tenant-context.js';
 
+import { BULL_BOARD_PATH, createBullBoardRouter } from './bull-board.js';
 import { config } from './config.js';
 import { healthRouter } from './health.js';
 import { logger } from './logger.js';
@@ -75,7 +76,8 @@ export function createApp(): Express {
   // 9. Rotas dos módulos (authenticate + authorize por rota; rate limits específicos).
   registerRoutes(app);
 
-  // 10. Bull Board entra na Sprint 7.
+  // 10. Bull Board (superadmin).
+  app.use(BULL_BOARD_PATH, createBullBoardRouter());
 
   // 11. Fallback e tratamento de erros.
   app.use(notFound);

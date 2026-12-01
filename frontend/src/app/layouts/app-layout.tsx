@@ -14,6 +14,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router';
 import { Drawer, IconButton, Input, PageSkeleton, Skeleton } from '../../components/ui';
 import { useAuth } from '../../features/auth/components/auth-provider';
 import { UserMenu } from '../../features/auth/components/user-menu';
+import { NotificationBell } from '../../features/notifications/components/notification-bell';
 import { cn } from '../../lib/cn';
 
 import { BrandMark } from './brand-mark';
@@ -135,7 +136,8 @@ export function AppLayout() {
             <Menu />
           </IconButton>
           <QuickSearch />
-          <div className='ml-auto'>
+          <div className='ml-auto flex items-center gap-2'>
+            <NotificationBell />
             <UserMenu />
           </div>
         </div>

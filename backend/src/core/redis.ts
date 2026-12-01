@@ -43,8 +43,12 @@ let cacheClient: Redis | undefined;
 export const getRedisQueue = (): Redis => (queueClient ??= createClient('queue', 'queue'));
 export const getRedisCache = (): Redis => (cacheClient ??= createClient('cache', 'cache'));
 
-/** Conexão dedicada para SUBSCRIBE no redis_cache (um cliente em modo subscriber não executa outros comandos). */
-export const createRedisSubscriber = (): Redis => createClient('cache', 'cache-subscriber');
+/**
+ * Conexão dedicada no redis_cache (ex.: SUBSCRIBE do bridge e clientes do adapter do Socket.IO: um
+ * cliente em modo subscriber não executa outros comandos). Fechada junto no `closeRedis()`.
+ */
+export const createRedisCacheConnection = (name: string): Redis =>
+  createClient('cache', `cache-${name}`);
 
 export async function closeRedis(): Promise<void> {
   await Promise.all(

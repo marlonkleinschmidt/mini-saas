@@ -3,7 +3,9 @@
 import { authRouter } from '../modules/auth/routes.js';
 import { invitationsRouter } from '../modules/invitations/routes.js';
 import { mediaRouter } from '../modules/media/routes.js';
+import { notificationsRouter } from '../modules/notifications/routes.js';
 import { productsRouter } from '../modules/products/routes.js';
+import { tasksRouter } from '../modules/tasks/routes.js';
 import { tenantRouter } from '../modules/tenants/routes.js';
 import { usersRouter } from '../modules/users/routes.js';
 
@@ -16,4 +18,6 @@ export function registerRoutes(app: Express): void {
   app.use('/api/invitations', invitationsRouter);
   app.use('/api/products', productsRouter);
   app.use('/api/media', mediaRouter);
+  app.use('/api/notifications', notificationsRouter);
+  app.use('/api/tasks', tasksRouter);
 }

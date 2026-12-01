@@ -25,6 +25,11 @@ export const queueSettings: Record<QueueName, QueueSettings> = {
     concurrency: 5,
     jobOptions: { attempts: 5, backoff: { type: 'exponential', delay: 30_000 } },
   },
+  // Jobs agendados de plataforma (§15.4), um por vez.
+  maintenance: {
+    concurrency: 1,
+    jobOptions: { attempts: 3, backoff: { type: 'exponential', delay: 60_000 } },
+  },
 };
 
 const queues = new Map<QueueName, Queue>();

@@ -2,7 +2,10 @@
 // registro junta todos e é a única fonte do `authorize()` e do `GET /api/auth/me`.
 import { invitationsPermissions } from '../modules/invitations/permissions.js';
 import { mediaPermissions } from '../modules/media/permissions.js';
+import { notificationsPermissions } from '../modules/notifications/permissions.js';
+import { platformPermissions } from '../modules/platform/permissions.js';
 import { productsPermissions } from '../modules/products/permissions.js';
+import { tasksPermissions } from '../modules/tasks/permissions.js';
 import { tenantsPermissions } from '../modules/tenants/permissions.js';
 import { usersPermissions } from '../modules/users/permissions.js';
 
@@ -13,7 +16,10 @@ export type RolePermissions = Partial<Record<TenantRole | PlatformRole, readonly
 const MODULE_PERMISSIONS: readonly RolePermissions[] = [
   invitationsPermissions,
   mediaPermissions,
+  notificationsPermissions,
+  platformPermissions,
   productsPermissions,
+  tasksPermissions,
   tenantsPermissions,
   usersPermissions,
 ];

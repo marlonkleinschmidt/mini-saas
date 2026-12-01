@@ -6,7 +6,7 @@ import { config } from '../config.js';
 
 import type { RequestHandler } from 'express';
 
-function isHostAllowed(hostname: string, allowed: readonly string[]): boolean {
+export function isHostAllowed(hostname: string, allowed: readonly string[]): boolean {
   const host = hostname.toLowerCase();
   return allowed.some((entry) =>
     entry.startsWith('.') ? host === entry.slice(1) || host.endsWith(entry) : host === entry,
