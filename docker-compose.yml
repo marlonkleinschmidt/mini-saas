@@ -1,0 +1,211 @@
+# Desenvolvimento local (§26.9). Pré-requisito: `npm run dev:setup` (gera .env e ./secrets/*).
+# Uso: `npm run dev` (docker compose up --build). Produção usa docker-stack.yml (Swarm).
+# Os segredos chegam como arquivos em /run/secrets/<NOME> (convenção <VAR>_FILE, igual à produção).
+# O processo final é iniciado com `exec tsx ...` (não `npm run`) para receber o SIGTERM do `docker stop`.
+name: mini-saas
+
+x-api-build: &api-build
+  context: .
+  dockerfile: docker/api/Dockerfile
+  target: dev
+
+# Somente o código-fonte é montado; node_modules vem da imagem (rebuild ao mudar dependências).
+x-backend-volumes: &backend-volumes
+  - ./backend/src:/app/backend/src
+  - ./backend/migrations:/app/backend/migrations
+  - ./backend/migrate-mongo-config.js:/app/backend/migrate-mongo-config.js:ro
+  - ./packages/shared/src:/app/packages/shared/src
+  - media:/data/media
+
+x-data-deps: &data-deps
+  mongodb:
+    condition: service_healthy
+  redis_queue:
+    condition: service_healthy
+  redis_cache:
+    condition: service_healthy
+
+services:
+  mongodb:
+    image: mongo:8.0
+    entrypoint: ['/bin/bash', '/docker/mongo/mongo-entrypoint.sh']
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD_FILE: /run/secrets/MONGO_ROOT_PASSWORD
+      MONGO_APP_USER: ${MONGO_APP_USER}
+      MONGO_APP_PASSWORD_FILE: /run/secrets/MONGO_APP_PASSWORD
+      MONGO_DB: ${MONGO_DB}
+      MONGO_REPLICA_SET: ${MONGO_REPLICA_SET}
+    secrets: [MONGO_ROOT_PASSWORD, MONGO_APP_PASSWORD, MONGO_KEYFILE]
+    volumes:
+      - ./docker/mongo:/docker/mongo:ro
+      - mongodb_data:/data/db
+      - mongodb_config:/data/configdb
+    # Ferramentas no host (Compass/mongosh): use directConnection=true.
+    ports: ['127.0.0.1:27017:27017']
+    stop_grace_period: 60s
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--nodb', '--file', '/docker/mongo/mongo-healthcheck.js']
+      interval: 10s
+      timeout: 15s
+      retries: 10
+      start_period: 60s
+      start_interval: 3s
+
+  redis_queue:
+    image: redis:7.4-alpine
+    command:
+      - sh
+      - -c
+      - exec redis-server --appendonly yes --appendfsync everysec --maxmemory 512mb --maxmemory-policy noeviction --requirepass "$$(cat /run/secrets/REDIS_QUEUE_PASSWORD)"
+    secrets: [REDIS_QUEUE_PASSWORD]
+    volumes:
+      - redis_queue_data:/data
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'redis-cli --no-auth-warning -a "$$(cat /run/secrets/REDIS_QUEUE_PASSWORD)" ping | grep -q PONG',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+      start_interval: 2s
+
+  redis_cache:
+    image: redis:7.4-alpine
+    command:
+      - sh
+      - -c
+      - exec redis-server --appendonly no --save "" --maxmemory 256mb --maxmemory-policy allkeys-lru --requirepass "$$(cat /run/secrets/REDIS_CACHE_PASSWORD)"
+    secrets: [REDIS_CACHE_PASSWORD]
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'redis-cli --no-auth-warning -a "$$(cat /run/secrets/REDIS_CACHE_PASSWORD)" ping | grep -q PONG',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+      start_interval: 2s
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ['127.0.0.1:8025:8025']
+
+  api:
+    build: *api-build
+    image: mini-saas-api:dev
+    command:
+      [
+        'sh',
+        '-c',
+        'npm run wait-for-deps && npm run migrate:up && exec tsx watch --conditions=development src/server.ts',
+      ]
+    env_file: .env
+    environment:
+      MONGO_APP_PASSWORD_FILE: /run/secrets/MONGO_APP_PASSWORD
+      REDIS_QUEUE_PASSWORD_FILE: /run/secrets/REDIS_QUEUE_PASSWORD
+      REDIS_CACHE_PASSWORD_FILE: /run/secrets/REDIS_CACHE_PASSWORD
+      MEDIA_SIGNING_SECRET_FILE: /run/secrets/MEDIA_SIGNING_SECRET
+      JWT_ACCESS_SECRET_FILE: /run/secrets/JWT_ACCESS_SECRET
+      JWT_REFRESH_SECRET_FILE: /run/secrets/JWT_REFRESH_SECRET
+      CSRF_SECRET_FILE: /run/secrets/CSRF_SECRET
+    secrets:
+      - MONGO_APP_PASSWORD
+      - REDIS_QUEUE_PASSWORD
+      - REDIS_CACHE_PASSWORD
+      - MEDIA_SIGNING_SECRET
+      - JWT_ACCESS_SECRET
+      - JWT_REFRESH_SECRET
+      - CSRF_SECRET
+    volumes: *backend-volumes
+    ports: ['3000:3000']
+    stop_grace_period: 30s
+    depends_on: *data-deps
+
+  worker:
+    build: *api-build
+    image: mini-saas-api:dev
+    command:
+      ['sh', '-c', 'npm run wait-for-deps && exec tsx watch --conditions=development src/worker.ts']
+    env_file: .env
+    environment:
+      MONGO_APP_PASSWORD_FILE: /run/secrets/MONGO_APP_PASSWORD
+      REDIS_QUEUE_PASSWORD_FILE: /run/secrets/REDIS_QUEUE_PASSWORD
+      REDIS_CACHE_PASSWORD_FILE: /run/secrets/REDIS_CACHE_PASSWORD
+      MEDIA_SIGNING_SECRET_FILE: /run/secrets/MEDIA_SIGNING_SECRET
+      OPENAI_API_KEY_FILE: /run/secrets/OPENAI_API_KEY
+      SMTP_PASSWORD_FILE: /run/secrets/SMTP_PASSWORD
+    secrets:
+      - MONGO_APP_PASSWORD
+      - REDIS_QUEUE_PASSWORD
+      - REDIS_CACHE_PASSWORD
+      - MEDIA_SIGNING_SECRET
+      - OPENAI_API_KEY
+      - SMTP_PASSWORD
+    volumes: *backend-volumes
+    stop_grace_period: 90s
+    depends_on:
+      <<: *data-deps
+      mailpit:
+        condition: service_started
+
+  # O scheduler só usa o redis_queue (e o Mongo no wait-for-deps): não recebe o secret do redis_cache.
+  scheduler:
+    build: *api-build
+    image: mini-saas-api:dev
+    command:
+      [
+        'sh',
+        '-c',
+        'npm run wait-for-deps && exec tsx watch --conditions=development src/scheduler.ts',
+      ]
+    env_file: .env
+    environment:
+      MONGO_APP_PASSWORD_FILE: /run/secrets/MONGO_APP_PASSWORD
+      REDIS_QUEUE_PASSWORD_FILE: /run/secrets/REDIS_QUEUE_PASSWORD
+    secrets: [MONGO_APP_PASSWORD, REDIS_QUEUE_PASSWORD]
+    volumes: *backend-volumes
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis_queue:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/web/Dockerfile
+      target: dev
+    image: mini-saas-web:dev
+    env_file: .env
+    volumes:
+      - ./frontend/src:/app/frontend/src
+      - ./frontend/index.html:/app/frontend/index.html
+    ports: ['5173:5173']
+    depends_on:
+      api:
+        condition: service_started
+
+secrets:
+  MONGO_ROOT_PASSWORD: { file: ./secrets/MONGO_ROOT_PASSWORD }
+  MONGO_APP_PASSWORD: { file: ./secrets/MONGO_APP_PASSWORD }
+  MONGO_KEYFILE: { file: ./secrets/MONGO_KEYFILE }
+  REDIS_QUEUE_PASSWORD: { file: ./secrets/REDIS_QUEUE_PASSWORD }
+  REDIS_CACHE_PASSWORD: { file: ./secrets/REDIS_CACHE_PASSWORD }
+  JWT_ACCESS_SECRET: { file: ./secrets/JWT_ACCESS_SECRET }
+  JWT_REFRESH_SECRET: { file: ./secrets/JWT_REFRESH_SECRET }
+  CSRF_SECRET: { file: ./secrets/CSRF_SECRET }
+  MEDIA_SIGNING_SECRET: { file: ./secrets/MEDIA_SIGNING_SECRET }
+  OPENAI_API_KEY: { file: ./secrets/OPENAI_API_KEY }
+  SMTP_PASSWORD: { file: ./secrets/SMTP_PASSWORD }
+
+volumes:
+  mongodb_data:
+  mongodb_config:
+  redis_queue_data:
+  media:

@@ -22,6 +22,25 @@ npm run dev:setup    # gera .env de desenvolvimento e ./secrets/* (gitignored)
 npm run dev          # sobe a stack de desenvolvimento com Docker Compose
 ```
 
+`npm run dev` sobe mongodb (replica set `rs0`), redis_queue, redis_cache, mailpit, api, worker,
+scheduler e web. Portas no host: api `3000`, web `5173`, Mailpit `8025` e MongoDB `127.0.0.1:27017`
+(use `directConnection=true` no Compass). A api aguarda as dependências e aplica as migrations antes
+de subir. Conferência rápida:
+
+```bash
+curl localhost:3000/api/health         # {"status":"ok"}
+curl localhost:3000/api/health/ready   # mongo, redisQueue e redisCache "up"
+```
+
+Migrations (migrate-mongo, com lock entre réplicas):
+
+```bash
+docker compose exec api npm run migrate:status   # também: migrate:up, migrate:down
+npm run migrate:create -- <descricao>            # cria o arquivo em backend/migrations
+```
+
+No Windows fora do WSL2 o hot reload por bind mount pode exigir polling.
+
 Gate de qualidade, obrigatório ao fim de cada tarefa:
 
 ```bash

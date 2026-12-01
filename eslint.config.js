@@ -41,6 +41,15 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
   },
 
+  // Healthcheck do Mongo: script do mongosh (CommonJS + globais Mongo/quit).
+  {
+    files: ['docker/mongo/*.js'],
+    languageOptions: {
+      sourceType: 'commonjs',
+      globals: { ...globals.node, Mongo: 'readonly', quit: 'readonly' },
+    },
+  },
+
   // TypeScript com regras que dependem de tipos (no-floating-promises etc.).
   {
     files: ['**/*.{ts,tsx}'],

@@ -33,3 +33,4 @@ markdown_extensions:
 # As demais páginas da §25 entram na navegação à medida que são escritas (mkdocs --strict).
 nav:
   - Visão geral: index.md
+  - API: api.md

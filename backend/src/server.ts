@@ -1,11 +1,33 @@
-import express from 'express';
+// Entry da api (HTTP; Socket.IO entra na Sprint 7). Nunca executa trabalho pesado (§6.4).
+import { createServer } from 'node:http';
 
-// Esqueleto da Sprint 0. A Sprint 1 substitui este arquivo por createApp() (core/app.ts),
-// porta vinda de core/config.ts e graceful shutdown (core/shutdown.ts).
-const PORT = 3000;
+import { createApp } from './core/app.js';
+import { config } from './core/config.js';
+import { logger } from './core/logger.js';
+import { connectMongo, disconnectMongo } from './core/mongo.js';
+import { closeRedis } from './core/redis.js';
+import { closeHttpServer, handleShutdownSignals } from './core/shutdown.js';
 
-const app = express();
+process.on('unhandledRejection', (reason) => {
+  logger.error({ err: reason }, 'promise rejeitada sem tratamento');
+});
 
-app.listen(PORT, () => {
-  console.log(`api ouvindo na porta ${PORT}`);
+async function main(): Promise<void> {
+  await connectMongo();
+
+  const server = createServer(createApp());
+
+  handleShutdownSignals(async () => {
+    await closeHttpServer(server);
+    await closeRedis();
+    await disconnectMongo();
+  });
+
+  await new Promise<void>((resolve) => server.listen(config.PORT, resolve));
+  logger.info({ port: config.PORT }, 'api ouvindo');
+}
+
+main().catch((err: unknown) => {
+  logger.fatal({ err }, 'falha ao iniciar a api');
+  process.exit(1);
 });

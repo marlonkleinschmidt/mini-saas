@@ -5,21 +5,38 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch --conditions=development src/server.ts",
+    "dev:worker": "tsx watch --conditions=development src/worker.ts",
+    "dev:scheduler": "tsx watch --conditions=development src/scheduler.ts",
     "build": "rimraf dist && tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "wait-for-deps": "tsx --conditions=development src/scripts/wait-for-deps.ts",
     "seed": "tsx --conditions=development src/scripts/seed.ts",
     "create-superadmin": "tsx --conditions=development src/scripts/create-superadmin.ts",
-    "migrate:up": "tsx --conditions=development src/scripts/migrate.ts",
-    "migrate:down": "migrate-mongo down",
+    "migrate:up": "tsx --conditions=development src/scripts/migrate.ts up",
+    "migrate:down": "tsx --conditions=development src/scripts/migrate.ts down",
+    "migrate:status": "tsx --conditions=development src/scripts/migrate.ts status",
     "migrate:create": "migrate-mongo create"
   },
   "dependencies": {
     "@mini-saas/shared": "0.0.0",
-    "express": "5.3.0"
+    "cookie-parser": "1.4.7",
+    "cors": "2.8.6",
+    "express": "5.3.0",
+    "helmet": "8.3.0",
+    "ioredis": "5.11.1",
+    "migrate-mongo": "14.0.7",
+    "mongoose": "8.24.11",
+    "pino": "10.4.0",
+    "pino-http": "11.0.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
+    "@types/cookie-parser": "1.4.10",
+    "@types/cors": "2.8.19",
     "@types/express": "5.0.6",
+    "@types/migrate-mongo": "14.0.0",
+    "pino-pretty": "13.2.0",
     "tsx": "4.23.15"
   }
 }

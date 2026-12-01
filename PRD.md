@@ -2671,25 +2671,26 @@ Procedimento documentado em `docs/backup-restore.md`: (1) escolher o backup, (2)
 > Desvios da Sprint 0: `tsconfig.build.json` em `backend` e `packages/shared` (o `tsconfig.json` usa `customConditions: ['development']` para o typecheck ler `packages/shared/src`; o build resolve `dist`); `.gitattributes` (`eol=lf`) para scripts shell funcionarem a partir do Windows; dependências de tooling registradas em D-19.
 
 ### Sprint 1 — Core, base e infraestrutura de desenvolvimento
-- [ ] `core/config.ts` com Zod, convenção `_FILE`, listas CSV, validação de `ALLOWED_HOSTS`/`CORS_ORIGINS`, `requireConfig()` (§9).
-- [ ] `core/logger.ts` (pino + redact + mixin de contexto) (§23.4).
-- [ ] `base/context/tenant-context.ts` (ALS, `runWithContext`, `runAsPlatform`) (§10.2).
-- [ ] `core/mongo.ts` (URI montada a partir da config, `autoIndex` apenas em dev, `sanitizeFilter`, connect/disconnect).
-- [ ] `core/redis.ts` com dois clientes ioredis (queue com `maxRetriesPerRequest: null`; cache) e fábrica de subscriber.
-- [ ] `base/mongoose/base-schema.ts` (`createSchema`, timestamps, `toJSON`) e `tenant-plugin.ts` com todos os hooks da §10.3.
-- [ ] `base/errors/*` e `core/middlewares/error-handler.ts` + `not-found.ts` com o formato de erro da §14.1.
-- [ ] `core/middlewares/validate.ts` (Zod para body/params/query → `req.validated`).
-- [ ] `base/pagination` (`listQuerySchema`, `buildSort` com allowlist, `paginate`).
-- [ ] `base/services/base-service.ts` e `base/http/base-controller.ts` (§23.2).
-- [ ] `core/middlewares/request-context.ts`, `host-check.ts`, `cors.ts` (wildcard de subdomínio) (§11.6).
-- [ ] `core/app.ts` com a ordem de middlewares da §11.6 e rotas `/api/health` e `/api/health/ready`.
-- [ ] `server.ts` com graceful shutdown (`core/shutdown.ts`) (§26.3).
-- [ ] Scripts `wait-for-deps.ts` e `healthcheck-redis.ts` (§24.4).
-- [ ] migrate-mongo: `migrate-mongo-config.js`, `scripts/migrate.ts` com retry de lock, migration `0001` vazia de teste (§24.3).
-- [ ] `docker/mongo/mongo-entrypoint.sh` e `mongo-healthcheck.js` (§26.6).
-- [ ] `docker/api/Dockerfile` (targets `dev` e `runtime`) e `docker/web/Dockerfile` (targets `dev` e `runtime`).
-- [ ] `docker-compose.yml` de dev com mongodb (replica set + keyFile), redis_queue, redis_cache, mailpit, api, worker, scheduler, web (§26.9).
-- [ ] Verificação: `npm run dev` sobe tudo; `curl localhost:3000/api/health` → 200; `/api/health/ready` → mongo/redis `up`; `rs.status()` PRIMARY; host inválido → 400.
+- [x] `core/config.ts` com Zod, convenção `_FILE`, listas CSV, validação de `ALLOWED_HOSTS`/`CORS_ORIGINS`, `requireConfig()` (§9).
+- [x] `core/logger.ts` (pino + redact + mixin de contexto) (§23.4).
+- [x] `base/context/tenant-context.ts` (ALS, `runWithContext`, `runAsPlatform`) (§10.2).
+- [x] `core/mongo.ts` (URI montada a partir da config, `autoIndex` apenas em dev, `sanitizeFilter`, connect/disconnect).
+- [x] `core/redis.ts` com dois clientes ioredis (queue com `maxRetriesPerRequest: null`; cache) e fábrica de subscriber.
+- [x] `base/mongoose/base-schema.ts` (`createSchema`, timestamps, `toJSON`) e `tenant-plugin.ts` com todos os hooks da §10.3.
+- [x] `base/errors/*` e `core/middlewares/error-handler.ts` + `not-found.ts` com o formato de erro da §14.1.
+- [x] `core/middlewares/validate.ts` (Zod para body/params/query → `req.validated`).
+- [x] `base/pagination` (`listQuerySchema`, `buildSort` com allowlist, `paginate`).
+- [x] `base/services/base-service.ts` e `base/http/base-controller.ts` (§23.2).
+- [x] `core/middlewares/request-context.ts`, `host-check.ts`, `cors.ts` (wildcard de subdomínio) (§11.6).
+- [x] `core/app.ts` com a ordem de middlewares da §11.6 e rotas `/api/health` e `/api/health/ready`.
+- [x] `server.ts` com graceful shutdown (`core/shutdown.ts`) (§26.3).
+- [x] Scripts `wait-for-deps.ts` e `healthcheck-redis.ts` (§24.4).
+- [x] migrate-mongo: `migrate-mongo-config.js`, `scripts/migrate.ts` com retry de lock, migration `0001` vazia de teste (§24.3).
+- [x] `docker/mongo/mongo-entrypoint.sh` e `mongo-healthcheck.js` (§26.6).
+- [x] `docker/api/Dockerfile` (targets `dev` e `runtime`) e `docker/web/Dockerfile` (targets `dev` e `runtime`).
+- [x] `docker-compose.yml` de dev com mongodb (replica set + keyFile), redis_queue, redis_cache, mailpit, api, worker, scheduler, web (§26.9).
+- [x] Verificação: `npm run dev` sobe tudo; `curl localhost:3000/api/health` → 200; `/api/health/ready` → mongo/redis `up`; `rs.status()` PRIMARY; host inválido → 400.
+> Desvios da Sprint 1: `listQuerySchema`/`Paginated` ficam em `packages/shared` (contrato front/back); `migrate-mongo-config.js` contém só opções estáticas (a CLI é usada apenas em `migrate:create`) e `scripts/migrate.ts` injeta a conexão de `core/config` e executa `up`/`down`/`status`; migrations numeradas `0001-…` (como na §29) em vez de timestamp; `worker.ts`/`scheduler.ts` mínimos (conexões + shutdown) para os serviços do compose subirem, e entrypoints + `create-indexes.ts` antecipados para o target `runtime` da api ser construível (o `runtime` do web depende do `nginx.conf` da Sprint 12); no compose o processo final roda com `exec tsx watch` (via `npm`/`npx` o `sh -c` não repassa o SIGTERM); ioredis 5.x (o BullMQ 5 depende dele); lockfile regenerado com npm 12, pois o npm 11.5 removia os binários de plataforma do esbuild.
 
 ### Sprint 2 — Tenants, usuários e autenticação
 - [ ] `packages/shared`: `objectIdSchema`, `passwordSchema`, schemas de auth (register, login, forgot, reset, accept invite, change password, profile) e DTOs `UserDTO`/`TenantDTO`.
