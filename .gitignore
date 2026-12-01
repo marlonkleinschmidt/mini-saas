@@ -1,0 +1,48 @@
+# Dependências
+node_modules/
+
+# Build
+dist/
+build/
+*.tsbuildinfo
+site/
+
+# Variáveis de ambiente e segredos (RNF-11) — nunca versionar
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+
+# Dados locais
+media/
+backups/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Cache de ferramentas
+.cache/
+.vite/
+.eslintcache
+coverage/
+
+# Playwright MCP / screenshots locais
+.playwright-mcp/
+
+# Claude Code — configurações pessoais (agents/ e CLAUDE.md são versionados)
+.claude/settings.local.json
+.claude/worktrees/
+
+# Editor / SO
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
