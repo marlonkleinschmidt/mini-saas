@@ -1,6 +1,7 @@
 // Regras de tenant. A coleção é de plataforma (sem plugin): o acesso por id vem sempre do JWT
 // verificado ou de fluxos de plataforma, nunca de entrada do cliente.
 import { NotFoundError } from '../../base/errors/index.js';
+import { ProductModel } from '../products/model.js';
 import { UserModel } from '../users/model.js';
 
 import { TenantModel, type Tenant, type TenantDocument } from './model.js';
@@ -28,17 +29,15 @@ export const tenantsService = {
     return TenantModel.findById(id);
   },
 
-  /**
-   * §14.5 — empresa da sessão com contagens. `products` passa a ser contado com o model de
-   * produtos (Sprint 4).
-   */
+  /** §14.5 — empresa da sessão com contagens (o plugin de tenant restringe à empresa da sessão). */
   async getDetails(tenantId: string): Promise<TenantDetailsDTO> {
-    const [tenant, users] = await Promise.all([
+    const [tenant, users, products] = await Promise.all([
       TenantModel.findById(tenantId),
-      UserModel.countDocuments({}), // plugin de tenant: só usuários da empresa da sessão
+      UserModel.countDocuments({}),
+      ProductModel.countDocuments({}),
     ]);
     if (!tenant) throw new NotFoundError('Empresa');
-    return { ...toTenantDTO(tenant), stats: { users, products: 0 } };
+    return { ...toTenantDTO(tenant), stats: { users, products } };
   },
 
   async update(tenantId: string, input: UpdateTenantInput): Promise<TenantDTO> {

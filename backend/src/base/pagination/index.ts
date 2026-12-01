@@ -2,7 +2,7 @@
 import { ValidationError } from '../errors/index.js';
 
 import type { ListQuery, Paginated } from '@mini-saas/shared';
-import type { FilterQuery, HydratedDocument, Model, SortOrder } from 'mongoose';
+import type { mongo, FilterQuery, HydratedDocument, Model, SortOrder } from 'mongoose';
 
 export { listQuerySchema, type ListQuery, type Paginated } from '@mini-saas/shared';
 
@@ -28,23 +28,29 @@ export function buildSort(
 export interface PaginateOptions {
   page: ListQuery['page'];
   pageSize: ListQuery['pageSize'];
-  sort: Record<string, SortOrder>;
+  /** `{ score: { $meta: 'textScore' } }` ordena por relevância em buscas `$text`. */
+  sort: Record<string, SortOrder | { $meta: 'textScore' }>;
+  /** Mesma collation do índice que atende a ordenação (ex.: nome em pt-BR). */
+  collation?: mongo.CollationOptions;
 }
 
 /** `find().sort().skip().limit()` + `countDocuments()` em paralelo, no banco (plugin de tenant ativo). */
 export async function paginate<TDoc>(
   model: Model<TDoc>,
   filter: FilterQuery<TDoc>,
-  { page, pageSize, sort }: PaginateOptions,
+  { page, pageSize, sort, collation }: PaginateOptions,
 ): Promise<Paginated<HydratedDocument<TDoc>>> {
-  const [data, total] = await Promise.all([
-    model
-      .find(filter)
-      .sort(sort)
-      .skip((page - 1) * pageSize)
-      .limit(pageSize),
-    model.countDocuments(filter),
-  ]);
+  const find = model
+    .find(filter)
+    .sort(sort)
+    .skip((page - 1) * pageSize)
+    .limit(pageSize);
+  const count = model.countDocuments(filter);
+  if (collation) {
+    find.collation(collation);
+    count.collation(collation);
+  }
+  const [data, total] = await Promise.all([find, count]);
   return {
     data,
     meta: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },

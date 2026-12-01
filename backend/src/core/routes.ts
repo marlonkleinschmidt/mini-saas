@@ -2,6 +2,8 @@
 // rota declara `authenticate` + `authorize` (exceto as públicas 🌐 da §14).
 import { authRouter } from '../modules/auth/routes.js';
 import { invitationsRouter } from '../modules/invitations/routes.js';
+import { mediaRouter } from '../modules/media/routes.js';
+import { productsRouter } from '../modules/products/routes.js';
 import { tenantRouter } from '../modules/tenants/routes.js';
 import { usersRouter } from '../modules/users/routes.js';
 
@@ -12,4 +14,6 @@ export function registerRoutes(app: Express): void {
   app.use('/api/tenant', tenantRouter);
   app.use('/api/users', usersRouter);
   app.use('/api/invitations', invitationsRouter);
+  app.use('/api/products', productsRouter);
+  app.use('/api/media', mediaRouter);
 }

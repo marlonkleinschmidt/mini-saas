@@ -98,6 +98,7 @@ O prompt original contém alguns pontos conflitantes ou incompletos. As decisõe
 | D-18 | Exclusão de produtos | Exclusão **física** (hard delete) com remoção do vínculo de media; a media órfã é limpa por job agendado. |
 | D-19 | Dependências de tooling fora da §7 | Adicionadas só como devDependencies da raiz: `eslint-plugin-import` (regra `import/order` exigida pela §23.1), `globals` (globais Node/navegador no flat config) e `rimraf` (limpeza de `dist` compatível com Windows, §21.4). |
 | D-20 | Sessão do CSRF fora de `/api/auth` | O cookie de refresh tem `Path=/api/auth`, então a sessão do CSRF (`familyId`) viaja no access token como claim **`sid`** (`{ sub, tid, role, prole?, ver, sid }`). O middleware `csrf` lê o `sid` conferindo a assinatura do JWT (expiração ignorada; quem autentica é o `authenticate`). Em `POST /api/auth/refresh` o access token pode ter expirado: o middleware exige só o double-submit e o fluxo de refresh confere a assinatura contra a `familyId` do token antes de qualquer escrita. `GET /api/auth/csrf` usa o `sid`, senão a família de um refresh válido, senão `anon`. |
+| D-21 | Índices de ordenação × desempate `_id` | O `buildSort` acrescenta `_id` como desempate (paginação estável). Índices que atendem ordenação de listagens terminam no mesmo `_id` — em products: `{ tenantId: 1, createdAt: -1, _id: -1 }`, `{ tenantId: 1, priceCents: 1, _id: 1 }` e `{ tenantId: 1, name: 1, _id: 1 }` (collation pt) no lugar dos da §12.6 —, senão o Mongo usa o índice mas ordena em memória (estágio `SORT`). Os índices de outras coleções seguem a §12 até a revisão de desempenho (Sprint 13). |
 
 ---
 
@@ -2727,17 +2728,18 @@ Procedimento documentado em `docs/backup-restore.md`: (1) escolher o backup, (2)
 > Desvios da Sprint 3: `jobId` dos emails = `email-{idempotencyKey}` (o BullMQ 5 rejeita `:` em ids customizados; `idempotencyKey` restrita a `[A-Za-z0-9._-]`); os services enfileiram direto com `emailService.enqueue` (sem eventos de domínio), e falha ao enfileirar (timeout de 5 s) é logada sem interromper o fluxo de negócio; `createProcessor` cobre validação, contexto e idempotência por marcador (`doneMarker`, `sent:{key}` no redis_cache) com opção `scope` (`tenant`/`any`) — tasks, notificações e eventos ficam para a Sprint 7; forgot-password é processado em segundo plano na api (resposta imediata e idêntica) e um novo pedido invalida os links anteriores; convite `pending` vencido aparece como `expired` e libera o índice único ao criar outro convite para o mesmo email; violação do último owner → `409`, alterar o próprio papel/status → `403`; `GET /api/tenant` devolve `stats.products: 0` até o model de produtos (Sprint 4); `inTransaction` movido para `base/mongoose/transaction.ts`, `paginate` tipado com documentos hidratados e `revokeRefreshTokens` em `modules/auth/sessions.ts`; cores do DS convertidas de oklch para hex nos emails (clientes de email não suportam oklch); dependências `bullmq` 5.81.6 e `nodemailer` 10.6.2 (tipos inclusos).
 
 ### Sprint 4 — Produtos e media (backend)
-- [ ] `packages/shared`: `productInputSchema`, `productListQuerySchema`, `ProductDTO`, schemas de media (§14.8, §14.9).
-- [ ] Model `products` com `categoryNormalized`, índices (texto composto, sku parcial, collation) (§12.6).
-- [ ] Product service/controller/routes/permissions com busca `$text` + fallback de prefixo, filtros, ordenação, paginação no banco (§14.8).
-- [ ] Endpoint de categorias com aggregate (filtro de tenant automático).
-- [ ] `products/events.ts` emitindo `product.changed`.
-- [ ] Model `media_files` (§12.7) e storage local em `MEDIA_ROOT` com estrutura por tenant (§18.1).
-- [ ] Upload com Multer + validação por magic bytes (`file-type`) + limite de tamanho + sha256 + move atômico (§18.2).
-- [ ] URLs assinadas (geração e verificação com sessão + HMAC + expiração) e rota de stream com `Range` (§18.3).
-- [ ] Vínculo `refs` produto ↔ media e marcação de órfãos (§18.4).
-- [ ] Migration `0004` com índices de products e media_files.
-- [ ] Verificação: CRUD como admin; member recebe 403 em mutações; produto de outro tenant → 404; upload de `.exe` renomeado para `.png` → 415; URL assinada expirada ou de outro usuário → 403; nenhum arquivo acessível sem a rota.
+- [x] `packages/shared`: `productInputSchema`, `productListQuerySchema`, `ProductDTO`, schemas de media (§14.8, §14.9).
+- [x] Model `products` com `categoryNormalized`, índices (texto composto, sku parcial, collation) (§12.6).
+- [x] Product service/controller/routes/permissions com busca `$text` + fallback de prefixo, filtros, ordenação, paginação no banco (§14.8).
+- [x] Endpoint de categorias com aggregate (filtro de tenant automático).
+- [x] `products/events.ts` emitindo `product.changed`.
+- [x] Model `media_files` (§12.7) e storage local em `MEDIA_ROOT` com estrutura por tenant (§18.1).
+- [x] Upload com Multer + validação por magic bytes (`file-type`) + limite de tamanho + sha256 + move atômico (§18.2).
+- [x] URLs assinadas (geração e verificação com sessão + HMAC + expiração) e rota de stream com `Range` (§18.3).
+- [x] Vínculo `refs` produto ↔ media e marcação de órfãos (§18.4).
+- [x] Migration `0004` com índices de products e media_files.
+- [x] Verificação: CRUD como admin; member recebe 403 em mutações; produto de outro tenant → 404; upload de `.exe` renomeado para `.png` → 415; URL assinada expirada ou de outro usuário → 403; nenhum arquivo acessível sem a rota.
+> Desvios da Sprint 4: índices de ordenação de products terminam em `_id` (D-21); `productUpdateSchema` separado (o `.default()` do Zod 4 também vale em campos opcionais e sobrescreveria campos omitidos no PATCH) e `sku` vazio não é aceito (`null` = sem SKU, `min(1)`); upload cria a media como `orphan` até ser vinculada a um produto (upload abandonado entra na limpeza de órfãos) e só aceita `kind=product_image` (relatórios/importações são criados pelo worker/rota de importação); parâmetro da URL assinada é `disp` (§18.3), não `disposition`; `exp` arredondado para múltiplos de 5 min (mesma URL reaproveita o cache do navegador; validade entre o TTL e TTL + 5 min); `DELETE /api/media/:id` usa `authorize('media:read')` + regra de instância (dono ou owner/admin); ordenação por nome usa a collation pt do índice, exceto em busca `$text` (que não aceita collation); `paginate` aceita `collation` e ordenação por `textScore`; `escapeRegex` movido para `base/utils`; `ProductDTO.createdBy` pode ser `null`; `product.changed` emitido por `EventEmitter` tipado (listener na Sprint 7); `GET /api/tenant` passa a contar produtos; `media/` no `.gitignore`/`.prettierignore` ancorado na raiz (`/media/`), pois escondia `backend/src/modules/media`; dependências `multer` 2.5.0 (`defParamCharset: 'utf8'` para nomes de arquivo), `file-type` 22.3.0 e `@types/multer` 2.3.0.
 
 ### Sprint 5 — Frontend: fundação e design system
 - [ ] Ler integralmente `design_system/design-system.html` e transpor tokens para `styles/globals.css` (`@theme` + variáveis semânticas) (§22).

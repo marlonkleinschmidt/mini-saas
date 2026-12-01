@@ -7,6 +7,7 @@ import mongoose, { type ClientSession, type FilterQuery, type Types } from 'mong
 import { ConflictError, ForbiddenError, NotFoundError } from '../../base/errors/index.js';
 import { inTransaction } from '../../base/mongoose/transaction.js';
 import { buildSort, paginate } from '../../base/pagination/index.js';
+import { escapeRegex } from '../../base/utils/regex.js';
 import { invalidateUserSession } from '../auth/session-state.js';
 import { revokeRefreshTokens } from '../auth/sessions.js';
 
@@ -33,8 +34,6 @@ export function toUserDTO(user: UserLike): UserDTO {
     createdAt: user.createdAt.toISOString(),
   };
 }
-
-const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const lastOwnerError = () =>
   new ConflictError('A empresa precisa de ao menos um proprietário ativo.');

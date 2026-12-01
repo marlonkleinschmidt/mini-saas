@@ -1,6 +1,5 @@
 // §11.8 — rate limits com contadores no redis_cache (compartilhados entre réplicas da api).
-// 429 no formato padrão com header Retry-After. Os limites de chat e de uploads/disparos de tarefas
-// entram com as respectivas rotas.
+// 429 no formato padrão com header Retry-After. O limite de chat entra com a rota de chat.
 import { ipKeyGenerator, rateLimit, type AugmentedRequest, type Options } from 'express-rate-limit';
 import { RedisStore, type RedisReply } from 'rate-limit-redis';
 
@@ -67,6 +66,8 @@ export const rateLimits = {
   ),
   resetPassword: createLimiter('reset-password', 15 * MINUTE, 10, clientIp),
   acceptInvitation: createLimiter('accept-invitation', 15 * MINUTE, 10, clientIp),
+  /** Uploads (e, a partir da Sprint 10, disparos de tarefas): 10/min por usuário. */
+  uploads: createLimiter('uploads', MINUTE, 10, (req) => req.auth?.userId ?? clientIp(req)),
   /** Demais rotas autenticadas (após `authenticate`). */
   authenticated: createLimiter('user', MINUTE, 300, (req) => req.auth?.userId ?? clientIp(req)),
 };

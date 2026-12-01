@@ -106,7 +106,7 @@ Excedido → `429 RATE_LIMITED` com o header `Retry-After` (segundos).
 | GET    | `/api/tenant` | `tenant:read`   | —          | `200 { data: { id, name, slug, status, stats: { users, products } } }` |
 | PATCH  | `/api/tenant` | `tenant:update` | `{ name }` | `200 { data: { id, name, slug, status } }` (somente owner)             |
 
-A empresa é sempre a da sessão. `stats.products` passa a ser contado na Sprint 4 (produtos).
+A empresa é sempre a da sessão.
 
 ## Equipe
 
@@ -137,6 +137,60 @@ outra empresa → `404`.
 - Admin só convida e gerencia convites de `member` (`403`). Email que já tem conta ou com convite
   pendente na empresa → `409 CONFLICT` no campo `email`. Convite aceito não pode ser revogado nem
   reenviado (`409`).
+
+## Produtos
+
+| Método | Rota                       | Permissão         | Body/Query                                                                                                                               | Resposta                          |
+| ------ | -------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| GET    | `/api/products`            | `products:read`   | `q`, `category`, `status`, `minPriceCents`, `maxPriceCents`, `sort` ∈ `name`, `priceCents`, `createdAt`, `updatedAt`, `page`, `pageSize` | lista de `product`                |
+| GET    | `/api/products/categories` | `products:read`   | —                                                                                                                                        | `200 { data: [{ name, count }] }` |
+| GET    | `/api/products/:id`        | `products:read`   | —                                                                                                                                        | `product`                         |
+| POST   | `/api/products`            | `products:create` | `ProductInput`                                                                                                                           | `201 { data: product }`           |
+| PATCH  | `/api/products/:id`        | `products:update` | qualquer subconjunto de `ProductInput`                                                                                                   | `product`                         |
+| DELETE | `/api/products/:id`        | `products:delete` | —                                                                                                                                        | `204` (exclusão definitiva)       |
+
+- `ProductInput`: `name` (2–160), `description` (até 5000, padrão vazio), `priceCents` (inteiro de
+  0 a 100.000.000), `category` (2–80), `sku` (1–60 ou `null`), `stock` (inteiro ≥ 0 ou `null`),
+  `status` (`active`, padrão, ou `archived`), `imageUrl` (https ou `null`) e `imageFileId` (id de um
+  upload ou `null`). Campos extras, inclusive `tenantId`, → `400`.
+- `product`: `id`, `name`, `description`, `priceCents`, `currency` (`BRL`), `category`, `sku`,
+  `stock`, `status`, `image` (`{ url, source }` com `source` = `upload` ou `external`, ou `null`),
+  `createdAt`, `updatedAt` e `createdBy` (`{ id, name }` ou `null`). Preço sempre em centavos
+  (formatação no frontend). Com `imageFileId`, a imagem enviada tem precedência sobre `imageUrl` e
+  `image.url` é uma URL assinada (ver Arquivos).
+- `owner` e `admin` criam, editam e excluem; `member` só consulta (`403` nas mutações). Produto de
+  outra empresa → `404`. SKU repetido na empresa → `409 CONFLICT` no campo `sku`. `imageFileId`
+  inexistente, de outra empresa ou que não seja imagem de produto → `400` no campo `imageFileId`.
+- Busca `q`: com 3 ou mais caracteres usa o índice de texto (nome, categoria e descrição, com
+  radicais do português) e, sem `sort`, ordena por relevância; com 1–2 caracteres busca nomes que
+  começam pelo termo. `category` ignora maiúsculas e acentos. `minPriceCents` > `maxPriceCents` →
+  `400`. Sem `sort`, a lista vem do mais recente para o mais antigo.
+- `categories` agrupa por categoria (sem diferenciar maiúsculas/acentos), em ordem alfabética.
+
+## Arquivos (media)
+
+| Método | Rota                        | Permissão                 | Body/Query                                          | Resposta                                   |
+| ------ | --------------------------- | ------------------------- | --------------------------------------------------- | ------------------------------------------ |
+| POST   | `/api/media`                | `media:upload`            | `multipart/form-data`: `file`, `kind=product_image` | `201 { data: media }`                      |
+| GET    | `/api/media/:id`            | `media:read`              | —                                                   | `media`                                    |
+| GET    | `/api/media/:id/signed-url` | `media:read`              | `disposition` ∈ `inline` (padrão), `attachment`     | `{ data: { url, expiresAt } }`             |
+| GET    | `/api/media/:id/content`    | `media:read` + assinatura | `exp`, `disp`, `sig` (vindos da URL assinada)       | conteúdo do arquivo                        |
+| DELETE | `/api/media/:id`            | dono ou owner/admin       | —                                                   | `204`; arquivo vinculado a produto → `409` |
+
+- `media`: `{ id, originalName, mimeType, sizeBytes, kind, visibility, createdAt }`.
+- Upload: imagens JPEG, PNG ou WebP até `MEDIA_MAX_UPLOAD_MB` (padrão 5 MB). O tipo é conferido
+  pelo conteúdo do arquivo (não pela extensão): outro tipo, SVG ou HTML → `415 UNSUPPORTED_FILE_TYPE`;
+  acima do limite → `413 FILE_TOO_LARGE`. Limite de 10 uploads por minuto por usuário. Para usar a
+  imagem, envie o `id` como `imageFileId` do produto; uploads sem produto (ou cuja imagem foi
+  trocada/excluída) ficam marcados como órfãos para a limpeza automática.
+- O conteúdo nunca é público: só sai por `/content` com uma URL assinada **e** a sessão do mesmo
+  usuário que a gerou (o navegador envia o cookie em `<img>` e downloads da mesma origem). URL de
+  outro usuário, alterada ou expirada → `403`; sem sessão → `401`. As URLs valem entre 15 e 20
+  minutos (`MEDIA_SIGNED_URL_TTL_SECONDS` arredondado para reaproveitar o cache do navegador).
+- A resposta de `/content` traz `Content-Type` do arquivo, `Content-Disposition` com o nome original,
+  `Cache-Control: private` e aceita `Range` (`206`).
+- Imagens de produto são visíveis para toda a empresa. Arquivos `private` (relatórios e importações,
+  a partir da Sprint 10) só para quem os criou e para owner/admin.
 
 ## Emails
 

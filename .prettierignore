@@ -2,7 +2,7 @@ package-lock.json
 **/dist
 site/
 secrets/
-media/
+/media/
 PRD.md
 design_system/
 .claude/

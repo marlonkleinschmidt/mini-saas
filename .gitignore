@@ -16,7 +16,7 @@ secrets/
 *.key
 
 # Dados locais
-media/
+/media/
 backups/
 
 # Logs
