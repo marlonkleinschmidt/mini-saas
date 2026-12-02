@@ -1,9 +1,9 @@
 # Deploy em VPS Ubuntu
 
 !!! note "Cópia viva da §27 do PRD"
-Esta página acompanha o `PRD.md`. Os arquivos de produção (`docker-stack.yml`, `scripts/deploy.sh`,
-`scripts/backup.sh`, `scripts/restore.sh`, `docker/web/nginx.conf`) entram na Sprint 12, que
-valida o guia numa VPS nova e corrige aqui qualquer divergência.
+Esta página acompanha o `PRD.md`. Arquivos de produção: `docker-stack.yml`, `scripts/deploy.sh`,
+`scripts/lib/load-env.sh`, `scripts/backup.sh`, `scripts/restore.sh`, `docker/web/nginx.conf` e
+`docker/web/security-headers.inc`. Em caso de divergência, valem os arquivos do repositório.
 
 > Pré-requisitos: VPS Ubuntu 24.04 LTS (referência: 4 vCPU, 8 GB RAM, 80 GB SSD) com IP público fixo; domínio `mini-saas.com.br` com DNS gerenciado no Cloudflare; repositório no GitHub (`marlonkleinschmidt/mini-saas`); conta OpenAI e servidor SMTP.
 > Convenções: comandos executados como o usuário `deploy` (com `sudo` quando indicado); `<IP_DA_VPS>` = IP público. Nunca colar segredos diretamente na linha de comando: use `read -rs` (não fica no histórico).
@@ -194,7 +194,7 @@ VITE_SOCKET_PATH=/socket.io
 VITE_APP_NAME=Mini SaaS
 ```
 
-Regras: `ALLOWED_HOSTS` contém só hostnames (sem `https://`) e **precisa** de `localhost` e `127.0.0.1` (healthcheck interno); `CORS_ORIGINS` sempre com `https://`. O `.env` de produção é diferente do de desenvolvimento e nunca é commitado.
+Regras: `ALLOWED_HOSTS` contém só hostnames (sem `https://`) e **precisa** de `localhost` e `127.0.0.1` (healthcheck interno); `CORS_ORIGINS` sempre com `https://`; `TRUST_PROXY` ≥ 1 (a api recusa subir em produção com `0`). O `.env` de produção é diferente do de desenvolvimento e nunca é commitado. Remova do `.env` copiado as linhas só de desenvolvimento (`CHOKIDAR_USEPOLLING`).
 
 ## Criar os demais secrets
 
@@ -238,16 +238,24 @@ Imagens: `ghcr.io/marlonkleinschmidt/mini-saas-api` e `ghcr.io/marlonkleinschmid
 
 ## Script de deploy (`scripts/deploy.sh`)
 
+Valida Swarm, secrets, redes (`mini-saas_internal` precisa ser `--internal`), `NODE_ENV`, `ALLOWED_HOSTS` e as variáveis usadas na interpolação; depois faz `git pull`, build e push das imagens com a tag do commit, `docker stack deploy` e força o rollout (start-first + rollback automático). Com `--skip-build` reaplica `.env`/stack usando a imagem em execução.
+
 ```bash
 #!/usr/bin/env bash
-# Uso: ./scripts/deploy.sh [--skip-build]
+# Deploy da stack no Swarm (§27.11). Uso: ./scripts/deploy.sh [--skip-build]
+#   sem flag:     git pull → build das imagens (tag = sha curto) → push no GHCR → stack deploy → rollout
+#   --skip-build: reaplica .env/docker-stack.yml com a imagem em execução (sem build nem pull)
 set -Eeuo pipefail
 
 STACK_NAME='mini-saas'
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="${ROOT_DIR}/.env"
 SKIP_BUILD=false
-[[ "${1:-}" == '--skip-build' ]] && SKIP_BUILD=true
+case "${1:-}" in
+  '') ;;
+  --skip-build) SKIP_BUILD=true ;;
+  *) printf 'Uso: %s [--skip-build]\n' "$0" >&2; exit 2 ;;
+esac
 
 REQUIRED_SECRETS=(CLOUDFLARE_DNS_API_TOKEN MONGO_ROOT_PASSWORD MONGO_APP_PASSWORD MONGO_KEYFILE
   REDIS_QUEUE_PASSWORD REDIS_CACHE_PASSWORD JWT_ACCESS_SECRET JWT_REFRESH_SECRET CSRF_SECRET
@@ -257,7 +265,7 @@ REQUIRED_NETWORKS=(traefik_public mini-saas_internal mini-saas_egress)
 log() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 fail() { printf '\n\033[1;31mERRO: %s\033[0m\n' "$*" >&2; exit 1; }
 
-# shellcheck source=lib/load-env.sh
+# shellcheck source=scripts/lib/load-env.sh
 source "${ROOT_DIR}/scripts/lib/load-env.sh"   # define apenas a função load_env (não lê o .env)
 
 cd "${ROOT_DIR}"
@@ -290,9 +298,9 @@ if [[ "${SKIP_BUILD}" == 'false' ]]; then
   docker build -f docker/api/Dockerfile --target runtime \
     -t "${REGISTRY}/mini-saas-api:${IMAGE_TAG}" -t "${REGISTRY}/mini-saas-api:latest" .
   docker build -f docker/web/Dockerfile --target runtime \
-    --build-arg VITE_API_BASE_URL="${VITE_API_BASE_URL}" \
-    --build-arg VITE_SOCKET_PATH="${VITE_SOCKET_PATH}" \
-    --build-arg VITE_APP_NAME="${VITE_APP_NAME}" \
+    --build-arg VITE_API_BASE_URL="${VITE_API_BASE_URL:-/api}" \
+    --build-arg VITE_SOCKET_PATH="${VITE_SOCKET_PATH:-/socket.io}" \
+    --build-arg VITE_APP_NAME="${VITE_APP_NAME:-Mini SaaS}" \
     -t "${REGISTRY}/mini-saas-web:${IMAGE_TAG}" -t "${REGISTRY}/mini-saas-web:latest" .
 
   log 'Push para o GHCR'
@@ -313,11 +321,22 @@ fi
 log 'docker stack deploy'
 docker stack deploy -c docker-stack.yml --with-registry-auth --detach=true "${STACK_NAME}"
 
+# Mesma tag (--skip-build) não muda a spec: o --force garante o rollout. O Swarm sobe a nova réplica
+# antes de derrubar a antiga (start-first) e faz rollback sozinho se o healthcheck falhar.
 log 'Forçando rollout de api, web, worker e scheduler'
 for svc in api web worker scheduler; do
   echo "-> ${STACK_NAME}_${svc}"
   docker service update --force --with-registry-auth --detach=false "${STACK_NAME}_${svc}" \
     || fail "Falha no rollout de ${svc} (o Swarm executa rollback automático). Veja: docker service ps ${STACK_NAME}_${svc} --no-trunc"
+  # Após um rollback o comando acima ainda sai com 0, e ele volta antes do fim do `monitor` do
+  # update_config: o estado final do update é quem diz se a versão nova ficou.
+  for _ in $(seq 1 60); do
+    state="$(docker service inspect "${STACK_NAME}_${svc}" --format '{{if .UpdateStatus}}{{.UpdateStatus.State}}{{end}}')"
+    [[ "${state}" == 'updating' || "${state}" == 'rollback_started' ]] || break
+    sleep 5
+  done
+  [[ "${state}" == 'completed' ]] \
+    || fail "Rollout de ${svc} não concluído (estado: ${state:-desconhecido}); o Swarm manteve/reverteu a versão anterior. Veja: docker service ps ${STACK_NAME}_${svc} --no-trunc"
 done
 
 log 'Estado final'
@@ -327,7 +346,9 @@ echo "Health: $(curl -fsS "https://${DOMAIN}/api/health" || echo 'indisponível'
 
 ```bash
 #!/usr/bin/env bash
-# scripts/lib/load-env.sh — parser seguro de KEY=VALUE (nunca usa source/. no .env)
+# scripts/lib/load-env.sh — parser seguro de KEY=VALUE (§27.11). Nunca usa source/. no .env: o valor
+# é exportado literalmente (& $ * @ e espaços não são interpretados), sem aspas, como no env_file.
+# Este arquivo só define a função; quem chama decide qual .env carregar.
 load_env() {
   local file="$1" line key value
   while IFS= read -r line || [[ -n "${line}" ]]; do
@@ -339,12 +360,17 @@ load_env() {
     key="${key#"${key%%[![:space:]]*}"}"                  # trim à esquerda
     key="${key%"${key##*[![:space:]]}"}"                  # trim à direita
     [[ "${key}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
-    export "${key}=${value}"                              # valor literal: & $ * @ não são interpretados
+    export "${key}=${value}"                              # valor literal
   done < "${file}"
 }
 ```
 
 ## Primeiro deploy
+
+!!! warning "Não rode a stack na mesma máquina do ambiente de desenvolvimento"
+O projeto do `docker-compose.yml` também se chama `mini-saas`: os volumes da stack
+(`mini-saas_mongodb_data`, `mini-saas_media`...) seriam os mesmos do dev. Para testar a stack
+localmente, use outro nome de stack.
 
 ```bash
 cd /opt/mini-saas
@@ -382,7 +408,8 @@ docker exec -it "${MONGO_CID}" mongosh --quiet --nodb --file /docker/mongo/mongo
 Migrations: confirmar no log da api a mensagem de migrations aplicadas (ou "nenhuma migration pendente") e, opcionalmente:
 
 ```bash
-docker exec -it "$(docker ps -q -f name=mini-saas_api | head -n1)" npx migrate-mongo status
+# o migrate-mongo-config.js não tem a conexão (vem da config validada): use o runner do projeto
+docker exec -it "$(docker ps -q -f name=mini-saas_api | head -n1)" node dist/scripts/migrate.js status
 ```
 
 ## Criar o superadmin

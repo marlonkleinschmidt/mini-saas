@@ -102,6 +102,8 @@ O prompt original contém alguns pontos conflitantes ou incompletos. As decisõe
 | D-22 | Camada semântica × design system | Valem os padrões documentados no DS sobre o exemplo da §22.2: `--primary` = `brand-400` com texto `night-950` (5,3:1) e hover `brand-300`; `--focus-ring` = `brand-400`; `--border` = branco 8% (o DS usa bordas translúcidas, não `night-800`); `--text-muted` = branco 60%. O DS não tem cores de erro/alerta: `--danger` = `#ff5f57` e `--warning` = `#f5b44c` (os únicos tons quentes do DS: ponto da janela de código e orb âmbar), `--success` = `brand-300`. No `@theme` as escalas padrão do Tailwind (cores, texto, raios, sombras, blur, containers, easing, animações) são zeradas e só os valores do DS existem; as sombras do DS ganharam nomes (`shadow-float`, `shadow-panel`, `shadow-primary`...). |
 | D-23 | CSRF sem access token | Com o access token ausente/expirado e um refresh válido, `GET /api/auth/csrf` assina o token para a família do refresh (D-20), mas as rotas públicas de `/api/auth` (login, cadastro, convite, reset) conferiam só a sessão `anon` — o login ficava bloqueado com `403 CSRF_INVALID`. Sem `sid` no access token, o middleware aceita o token anônimo **ou** o assinado para a família de um refresh válido (o cookie de refresh só viaja para `/api/auth`); a busca da família fica em `modules/auth/sessions.ts` (`findActiveRefreshFamily`). |
 | D-24 | Memória do chat × tentativas que falham | O checkpoint do LangGraph é gravado a cada passo, então uma resposta que falha no meio deixaria a pergunta (e até uma chamada de tool sem resultado, que a OpenAI rejeita) na thread. Cada `chat.reply` parte do `checkpointId` da última resposta **concluída** da conversa (`configurable.checkpoint_id`, fork do LangGraph); sem resposta concluída, a thread é apagada antes de começar. O `checkpointId` final é salvo na mensagem do assistente ao concluir. |
+| D-25 | Rollout sem queda no Swarm | Validado num Swarm local: (1) **drenagem** — no SIGTERM a api (só em produção) e o web respondem 503 no health e seguem atendendo por 12 s antes de fechar, para o healthCheck do Traefik (10 s) tirar a réplica do balanceamento; `stop_grace_period` 45 s (api) e 30 s (web, via `docker/web/entrypoint-web.sh`); (2) `restart_policy.condition: any` — com `on-failure`, um container encerrado com 0 (SIGTERM após healthcheck unhealthy + graceful shutdown) fica `Complete` e não é recriado; (3) `hostname: mongodb` no serviço do Mongo — o Swarm só publica o task no DNS depois do healthcheck passar, e o healthcheck depende do `rs.initiate` com `mongodb:27017` resolvendo para o próprio container (deadlock na primeira subida); (4) `traefik:v3.6` — versões anteriores não negociam a API do Docker Engine 29+. |
+| D-26 | Ícone do sistema | Logo (`BrandMark`) e favicon usam o glifo `sports_and_outdoors` do Material Symbols Outlined (Apache 2.0) **embutido como SVG local** (path em `app/layouts/brand-mark.tsx` e `public/favicon.svg`), sobre o tile `brand-400` do DS. Não se carrega a fonte do Google Fonts: exigiria liberar `fonts.googleapis.com`/`fonts.gstatic.com` no CSP (§26.7) e uma requisição externa por página para um único ícone. |
 
 ---
 
@@ -192,7 +194,7 @@ journey
 | RNF-03 | UI/UX segundo o design system; contraste mínimo WCAG AA (4.5:1 texto, 3:1 componentes); estados de loading (skeleton), vazio e erro em todas as telas; foco visível; navegação por teclado. |
 | RNF-04 | Tarefas em segundo plano: botão em loading até o 202, toast "Você será notificado quando ficar pronto", UI nunca bloqueada; notificação em tempo real ao final. |
 | RNF-05 | Desempenho: nada pesado no event loop da api (IA, PDF, CSV, email → worker); paginação/filtros no banco com índices; code splitting por rota (`React.lazy`); p95 de listagem < 200 ms com 10k produtos por tenant. |
-| RNF-06 | Swarm resiliente: `restart_policy` (on-failure, delay, max_attempts, window) e `resources` (limits + reservations) em todos os serviços; `--max-old-space-size` coerente com o limite de memória. |
+| RNF-06 | Swarm resiliente: `restart_policy` (any, delay, max_attempts, window) e `resources` (limits + reservations) em todos os serviços; `--max-old-space-size` coerente com o limite de memória. |
 | RNF-07 | Zero downtime em api e web: `update_config` `order: start-first`, `failure_action: rollback`; graceful shutdown (SIGTERM) na api e no worker. |
 | RNF-08 | Subida ordenada e auto-recuperável: healthchecks + `wait-for-deps` + restart com delay; nenhum crash-loop por dependência não pronta. |
 | RNF-09 | Princípio de menor privilégio em rede: worker/scheduler em `internal` + `egress`; api em `traefik_public` + `internal`; web só em `traefik_public`; dados só em `internal`. |
@@ -1577,7 +1579,7 @@ markdown_extensions:
 ### 26.1 Serviços
 | Serviço | Imagem | Redes | Réplicas (prod) | Healthcheck | Update |
 |---|---|---|---|---|---|
-| `traefik` | `traefik:v3.3` | `traefik_public` | 1 (manager) | `traefik healthcheck --ping` | stop-first |
+| `traefik` | `traefik:v3.6` | `traefik_public` | 1 (manager) | `traefik healthcheck --ping` | stop-first |
 | `api` | `ghcr.io/marlonkleinschmidt/mini-saas-api:<tag>` | `traefik_public`, `mini-saas_internal` | 2 | HTTP `/api/health` | **start-first + rollback** |
 | `web` | `ghcr.io/marlonkleinschmidt/mini-saas-web:<tag>` | `traefik_public` | 2 | HTTP `/health` | **start-first + rollback** |
 | `worker` | mesma imagem da api (`entrypoint-worker.sh worker`) | `mini-saas_internal`, `mini-saas_egress` | 1 | `node dist/scripts/healthcheck-redis.js` | start-first + rollback |
@@ -1666,7 +1668,7 @@ exec node "dist/${ROLE}.js"
 ```
 `NODE_OPTIONS=--max-old-space-size=<n>` é definido por serviço no stack (§26.5).
 
-**Graceful shutdown da api** (`core/shutdown.ts`): ao receber `SIGTERM`/`SIGINT` → marca `shuttingDown` (o `/api/health` passa a responder 503 para o Traefik tirar a réplica do balanceamento) → `io.close()` (avisa os clientes para reconectar em outra réplica) → `server.close()` aguardando requisições em andamento (timeout 25 s, depois `closeAllConnections()`) → fecha Queues, redis_cache (pub/sub) e Mongo → `process.exit(0)`. `stop_grace_period: 30s`.
+**Graceful shutdown da api** (`core/shutdown.ts`): ao receber `SIGTERM`/`SIGINT` → marca `shuttingDown` (o `/api/health` passa a responder 503 para o Traefik tirar a réplica do balanceamento) → em produção, aguarda 12 s atendendo normalmente (drenagem: healthCheck do Traefik a cada 10 s) → `io.close()` (avisa os clientes para reconectar em outra réplica) → `server.close()` aguardando requisições em andamento (timeout 25 s, depois `closeAllConnections()`) → fecha Queues, redis_cache (pub/sub) e Mongo → `process.exit(0)`. `stop_grace_period: 45s`.
 
 ### 26.4 Redes (princípio de menor privilégio)
 | Rede | Tipo | Internet | Serviços |
@@ -1693,14 +1695,17 @@ x-app-file-env: &app-file-env
   MEDIA_SIGNING_SECRET_FILE: /run/secrets/MEDIA_SIGNING_SECRET
 
 x-restart: &restart
-  condition: on-failure
+  # any: um container encerrado com código 0 (ex.: SIGTERM após healthcheck unhealthy, com
+  # graceful shutdown) fica `Complete` e, com on-failure, nunca seria recriado.
+  condition: any
   delay: 10s
   max_attempts: 10
   window: 120s
 
 services:
   traefik:
-    image: traefik:v3.3
+    # v3.6+: as versões anteriores falham contra o Docker Engine 29+ (API mínima 1.44).
+    image: traefik:v3.6
     command:
       - --providers.swarm=true
       - --providers.swarm.exposedByDefault=false
@@ -1783,7 +1788,7 @@ services:
     volumes:
       - media:/data/media
     networks: [traefik_public, mini-saas_internal]
-    stop_grace_period: 30s
+    stop_grace_period: 45s
     healthcheck:
       test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 15s
@@ -1828,6 +1833,8 @@ services:
   web:
     image: ${REGISTRY}/mini-saas-web:${IMAGE_TAG}
     networks: [traefik_public]
+    # Drenagem de 12 s no encerramento (docker/web/entrypoint-web.sh).
+    stop_grace_period: 30s
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8080/health']
       interval: 15s
@@ -1924,6 +1931,10 @@ services:
 
   mongodb:
     image: mongo:8.0
+    # O Swarm só publica o task no DNS depois do healthcheck passar, e o healthcheck depende do
+    # rs.initiate com host `mongodb:27017` resolvendo para o próprio container: o hostname (via
+    # /etc/hosts) quebra esse ciclo.
+    hostname: mongodb
     entrypoint: ['/bin/bash', '/docker/mongo/mongo-entrypoint.sh']
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME}
@@ -2103,6 +2114,7 @@ server {
   server_name _;
   root /usr/share/nginx/html;
   server_tokens off;
+  absolute_redirect off;   # redirecionamentos sem http:// e a porta interna 8080
 
   gzip on;
   gzip_types text/css application/javascript application/json image/svg+xml;
@@ -2116,7 +2128,7 @@ server {
   # assets com hash do Vite: cache longo e imutável
   location /assets/ {
     include /etc/nginx/conf.d/security-headers.inc;
-    add_header Cache-Control "public, max-age=31536000, immutable" always;
+    add_header Cache-Control "public, max-age=31536000, immutable";   # sem always: 404 não fica em cache
     try_files $uri =404;
   }
 
@@ -2134,7 +2146,7 @@ server {
   }
 }
 ```
-`security-headers.inc`: `X-Content-Type-Options nosniff`, `Referrer-Policy strict-origin-when-cross-origin`, `Permissions-Policy camera=(), microphone=(), geolocation=()`, `Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' wss:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"`. (O `add_header` em `location` não herda os do `server`, por isso o include em cada bloco.)
+`security-headers.inc`: `X-Content-Type-Options nosniff`, `Referrer-Policy strict-origin-when-cross-origin`, `Permissions-Policy camera=(), microphone=(), geolocation=()`, `Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' wss:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"` (`blob:` para a prévia local do upload de imagem). (O `add_header` em `location` não herda os do `server`, por isso o include em cada bloco.)
 
 ### 26.8 Dockerfile do web (`docker/web/Dockerfile`)
 ```dockerfile
@@ -2164,7 +2176,11 @@ FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
 COPY docker/web/nginx.conf /etc/nginx/conf.d/default.conf
 COPY docker/web/security-headers.inc /etc/nginx/conf.d/security-headers.inc
 COPY --from=build /app/frontend/dist /usr/share/nginx/html
+COPY --chmod=755 docker/web/entrypoint-web.sh /usr/local/bin/entrypoint-web.sh
 EXPOSE 8080
+# Drenagem no encerramento (D-25); o entrypoint repassa ao /docker-entrypoint.sh original da imagem.
+ENTRYPOINT ["/usr/local/bin/entrypoint-web.sh"]
+CMD []
 ```
 
 ### 26.9 Desenvolvimento local (`docker-compose.yml`)
@@ -2354,7 +2370,7 @@ VITE_API_BASE_URL=/api
 VITE_SOCKET_PATH=/socket.io
 VITE_APP_NAME=Mini SaaS
 ```
-Regras: `ALLOWED_HOSTS` contém só hostnames (sem `https://`) e **precisa** de `localhost` e `127.0.0.1` (healthcheck interno); `CORS_ORIGINS` sempre com `https://`. O `.env` de produção é diferente do de desenvolvimento e nunca é commitado.
+Regras: `ALLOWED_HOSTS` contém só hostnames (sem `https://`) e **precisa** de `localhost` e `127.0.0.1` (healthcheck interno); `CORS_ORIGINS` sempre com `https://`; `TRUST_PROXY` ≥ 1 (a api recusa subir em produção com `0`). Remover do `.env` copiado a linha só de desenvolvimento `CHOKIDAR_USEPOLLING`. O `.env` de produção é diferente do de desenvolvimento e nunca é commitado.
 
 ### 27.9 Criar os demais secrets
 ```bash
@@ -2394,14 +2410,20 @@ Imagens: `ghcr.io/marlonkleinschmidt/mini-saas-api` e `ghcr.io/marlonkleinschmid
 ### 27.11 Script de deploy (`scripts/deploy.sh`)
 ```bash
 #!/usr/bin/env bash
-# Uso: ./scripts/deploy.sh [--skip-build]
+# Deploy da stack no Swarm (§27.11). Uso: ./scripts/deploy.sh [--skip-build]
+#   sem flag:     git pull → build das imagens (tag = sha curto) → push no GHCR → stack deploy → rollout
+#   --skip-build: reaplica .env/docker-stack.yml com a imagem em execução (sem build nem pull)
 set -Eeuo pipefail
 
 STACK_NAME='mini-saas'
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="${ROOT_DIR}/.env"
 SKIP_BUILD=false
-[[ "${1:-}" == '--skip-build' ]] && SKIP_BUILD=true
+case "${1:-}" in
+  '') ;;
+  --skip-build) SKIP_BUILD=true ;;
+  *) printf 'Uso: %s [--skip-build]\n' "$0" >&2; exit 2 ;;
+esac
 
 REQUIRED_SECRETS=(CLOUDFLARE_DNS_API_TOKEN MONGO_ROOT_PASSWORD MONGO_APP_PASSWORD MONGO_KEYFILE
   REDIS_QUEUE_PASSWORD REDIS_CACHE_PASSWORD JWT_ACCESS_SECRET JWT_REFRESH_SECRET CSRF_SECRET
@@ -2411,7 +2433,7 @@ REQUIRED_NETWORKS=(traefik_public mini-saas_internal mini-saas_egress)
 log() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 fail() { printf '\n\033[1;31mERRO: %s\033[0m\n' "$*" >&2; exit 1; }
 
-# shellcheck source=lib/load-env.sh
+# shellcheck source=scripts/lib/load-env.sh
 source "${ROOT_DIR}/scripts/lib/load-env.sh"   # define apenas a função load_env (não lê o .env)
 
 cd "${ROOT_DIR}"
@@ -2444,9 +2466,9 @@ if [[ "${SKIP_BUILD}" == 'false' ]]; then
   docker build -f docker/api/Dockerfile --target runtime \
     -t "${REGISTRY}/mini-saas-api:${IMAGE_TAG}" -t "${REGISTRY}/mini-saas-api:latest" .
   docker build -f docker/web/Dockerfile --target runtime \
-    --build-arg VITE_API_BASE_URL="${VITE_API_BASE_URL}" \
-    --build-arg VITE_SOCKET_PATH="${VITE_SOCKET_PATH}" \
-    --build-arg VITE_APP_NAME="${VITE_APP_NAME}" \
+    --build-arg VITE_API_BASE_URL="${VITE_API_BASE_URL:-/api}" \
+    --build-arg VITE_SOCKET_PATH="${VITE_SOCKET_PATH:-/socket.io}" \
+    --build-arg VITE_APP_NAME="${VITE_APP_NAME:-Mini SaaS}" \
     -t "${REGISTRY}/mini-saas-web:${IMAGE_TAG}" -t "${REGISTRY}/mini-saas-web:latest" .
 
   log 'Push para o GHCR'
@@ -2467,11 +2489,22 @@ fi
 log 'docker stack deploy'
 docker stack deploy -c docker-stack.yml --with-registry-auth --detach=true "${STACK_NAME}"
 
+# Mesma tag (--skip-build) não muda a spec: o --force garante o rollout. O Swarm sobe a nova réplica
+# antes de derrubar a antiga (start-first) e faz rollback sozinho se o healthcheck falhar.
 log 'Forçando rollout de api, web, worker e scheduler'
 for svc in api web worker scheduler; do
   echo "-> ${STACK_NAME}_${svc}"
   docker service update --force --with-registry-auth --detach=false "${STACK_NAME}_${svc}" \
     || fail "Falha no rollout de ${svc} (o Swarm executa rollback automático). Veja: docker service ps ${STACK_NAME}_${svc} --no-trunc"
+  # Após um rollback o comando acima ainda sai com 0, e ele volta antes do fim do `monitor` do
+  # update_config: o estado final do update é quem diz se a versão nova ficou.
+  for _ in $(seq 1 60); do
+    state="$(docker service inspect "${STACK_NAME}_${svc}" --format '{{if .UpdateStatus}}{{.UpdateStatus.State}}{{end}}')"
+    [[ "${state}" == 'updating' || "${state}" == 'rollback_started' ]] || break
+    sleep 5
+  done
+  [[ "${state}" == 'completed' ]] \
+    || fail "Rollout de ${svc} não concluído (estado: ${state:-desconhecido}); o Swarm manteve/reverteu a versão anterior. Veja: docker service ps ${STACK_NAME}_${svc} --no-trunc"
 done
 
 log 'Estado final'
@@ -2526,7 +2559,8 @@ docker exec -it "${MONGO_CID}" mongosh --quiet --nodb --file /docker/mongo/mongo
 ```
 Migrations: confirmar no log da api a mensagem de migrations aplicadas (ou "nenhuma migration pendente") e, opcionalmente:
 ```bash
-docker exec -it "$(docker ps -q -f name=mini-saas_api | head -n1)" npx migrate-mongo status
+# o migrate-mongo-config.js não tem a conexão (vem da config validada): use o runner do projeto
+docker exec -it "$(docker ps -q -f name=mini-saas_api | head -n1)" node dist/scripts/migrate.js status
 ```
 
 ### 27.14 Criar o superadmin
@@ -2586,6 +2620,7 @@ No navegador: cadastro de empresa, login, CRUD de produto com imagem, chat respo
 #!/usr/bin/env bash
 # Backup do MongoDB (mongodump --archive --gzip) e da media, com rotação por tempo.
 set -Eeuo pipefail
+umask 077   # arquivos de backup legíveis só pelo dono
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "${ROOT_DIR}/scripts/lib/load-env.sh"
 load_env "${ROOT_DIR}/.env"
@@ -2594,6 +2629,7 @@ STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 DEST="${BACKUP_DIR:?}/${STAMP}"
 mkdir -p "${DEST}"
 chmod 700 "${BACKUP_DIR}"
+trap 'rm -rf "${DEST}"' ERR   # backup incompleto não fica para trás
 
 MONGO_CID="$(docker ps -q -f name=mini-saas_mongodb | head -n1)"
 [[ -n "${MONGO_CID}" ]] || { echo 'Container do MongoDB não encontrado' >&2; exit 1; }
@@ -2609,13 +2645,17 @@ echo "[backup] media -> ${DEST}/media.tar.gz"
 docker run --rm -v mini-saas_media:/data/media:ro -v "${DEST}:/backup" alpine \
   tar -czf /backup/media.tar.gz -C /data media
 
-sha256sum "${DEST}"/* > "${DEST}/SHA256SUMS"
+# caminhos relativos: a conferência funciona numa cópia em outro diretório
+(cd "${DEST}" && sha256sum mongo.archive.gz media.tar.gz > SHA256SUMS)
+trap - ERR
 echo "[backup] rotação: removendo backups com mais de ${BACKUP_RETENTION_DAYS:-14} dias"
 find "${BACKUP_DIR}" -mindepth 1 -maxdepth 1 -type d -mtime "+${BACKUP_RETENTION_DAYS:-14}" -exec rm -rf {} +
 echo "[backup] concluído: ${DEST}"
 ```
-Agendamento (cron do usuário `deploy`, 03:15 UTC diário) e cópia externa recomendada (rclone/S3/Backblaze):
+Preparação (uma vez; diretório e log pertencem ao usuário `deploy`), agendamento (cron do usuário `deploy`, 03:15 UTC diário) e cópia externa recomendada (rclone/S3/Backblaze):
 ```bash
+sudo install -d -o deploy -g deploy -m 700 /opt/backups/mini-saas
+sudo install -o deploy -g deploy -m 640 /dev/null /var/log/mini-saas-backup.log
 crontab -e
 15 3 * * * /opt/mini-saas/scripts/backup.sh >> /var/log/mini-saas-backup.log 2>&1
 ```
@@ -2826,14 +2866,15 @@ Procedimento documentado em `docs/backup-restore.md`: (1) escolher o backup, (2)
 > Desvios da Sprint 11: dependência `@faker-js/faker` 10.6.0 em `dependencies` do backend (o seed roda de `dist` em produção com `--force`); suspensão numa transação (status do tenant + `tokenVersion` de todos os usuários + revogação dos refresh tokens), depois invalida os caches de sessão (`invalidateTenantSession`, `invalidateUserSession` aceita vários ids) e publica `session:revoked` (`tenant_suspended`) para a sala `tenant:{id}` — o bridge do `core/socket.ts` desconecta os sockets locais das salas de todo `session:revoked` recebido (funciona com N réplicas, sem referência ao `io` no service); reativar só libera novos logins; listagem da plataforma com `sort` `name`/`createdAt` (padrão `-createdAt`), `q` em nome e slug e contagens por `$group` só dos tenants da página (`runAsPlatform(() => aggregate().exec())`); `GET /api/platform/stats` devolve totais de empresas por status, usuários de empresa, produtos e `{ waiting (inclui prioritized), active, delayed, completed, failed }` por fila; `platform:tenants` concedido ao superadmin em `modules/platform/permissions.ts`; seed: `--tenants` (1–20 empresas ativas; acima de 3 reaproveita os catálogos com nome do faker), `--products` (1–200; padrão 15–25 aleatório), a empresa suspensa "Ponto Certo Ferramentas" tem owner + 1 membro e 6 produtos, convites `convite.admin`/`convite.membro` pendentes e `convite.expirado`, sem `--reset` recusa rodar se `owner@{domínio}` já existir, `--reset` apaga dados de domínio, sessões de usuários de empresa, threads do LangGraph e `MEDIA_ROOT/{tenantId}` mantendo os superadmins, produção exige `--force` + `CONFIRMAR` digitado; fora de produção cria o superadmin `superadmin@mini-saas.demo` (para conferir `/plataforma`); um único hash argon2id da senha de demonstração; produtos com catálogo pt-BR escrito à mão por segmento (o faker gera nomes de pessoas/empresas e datas), `imageUrl` do picsum por SKU; mensagens semeadas sem `checkpointId` (continuar uma conversa semeada começa sem a memória desses turnos no LangGraph); tarefas semeadas: resumo por IA e importação concluídos e PDF com falha (sem PDF falso que quebraria o download), com as notificações correspondentes; notificações limitadas aos últimos 120 dias (TTL de 180); revisão de textos: `NotFoundError` ganhou `{ feminine }` ("Empresa não encontrada.") e reticências padronizadas em "..."; docs: novas páginas `arquitetura`, `multi-tenant`, `seguranca`, `frontend`, `deploy` e `backup-restore` (cópias das §27/§28 com aviso de que os arquivos de produção são da Sprint 12) e `operacao`, mais as seções "Plataforma" e "Dados de demonstração" em `api.md`. Verificação: `seed -- --reset` (4 empresas, 17 usuários, 59 produtos) e segunda execução sem `--reset` recusada; roteiro HTTP — owner → 403 em `/api/platform/*`, listagem/filtro/ordenação, `sort` fora da allowlist e `tenantId` na query → 400, stats, suspender → `/auth/me` e refresh do owner → 401 e login → `403 TENANT_SUSPENDED`, id inexistente → 404, reativar → login 200; no navegador (Playwright) — superadmin cai em `/plataforma` (1440 e 375 px sem overflow), suspender a Aurora derruba na hora a aba aberta do owner para `/entrar` e o login mostra "O acesso desta empresa está suspenso."; member vê só Produtos/Chat/Tarefas/Configurações sem ações de edição e as conversas semeadas com cards; owner vê Equipe e o resumo semeado em `/tarefas/:id`; `mkdocs build --strict` sem avisos (venv com `docs/requirements.txt`).
 
 ### Sprint 12 — Produção (Swarm)
-- [ ] `docker-stack.yml` completo (§26.5) com healthchecks, `restart_policy`, `resources`, `update_config`/`rollback_config`, redes e secrets.
-- [ ] `docker/web/nginx.conf` + `security-headers.inc` (cache de `index.html` e assets, fallback SPA, `/health`) (§26.7).
-- [ ] Entrypoints finais da api e do worker/scheduler (§26.3).
-- [ ] `scripts/lib/load-env.sh`, `scripts/deploy.sh` com validações e `--skip-build` (§27.11).
-- [ ] `scripts/backup.sh` e `scripts/restore.sh` (§28).
-- [ ] Ajustar `TRUST_PROXY`, cookies `__Host-`/`__Secure-`, CSP e CORS para produção.
+- [x] `docker-stack.yml` completo (§26.5) com healthchecks, `restart_policy`, `resources`, `update_config`/`rollback_config`, redes e secrets.
+- [x] `docker/web/nginx.conf` + `security-headers.inc` (cache de `index.html` e assets, fallback SPA, `/health`) (§26.7).
+- [x] Entrypoints finais da api e do worker/scheduler (§26.3).
+- [x] `scripts/lib/load-env.sh`, `scripts/deploy.sh` com validações e `--skip-build` (§27.11).
+- [x] `scripts/backup.sh` e `scripts/restore.sh` (§28).
+- [x] Ajustar `TRUST_PROXY`, cookies `__Host-`/`__Secure-`, CSP e CORS para produção.
 - [ ] Executar o guia da §27 em uma VPS nova e corrigir qualquer divergência no próprio guia.
 - [ ] Verificação: certificado wildcard emitido via DNS-01; deploy com `--force` sem downtime (requisições contínuas com `curl` em loop sem erro durante o rollout); rollback automático ao publicar uma imagem com healthcheck quebrado; reinício do nó sobe tudo sem crash-loop.
+> Desvios da Sprint 12: decisões do rollout em D-25 (drenagem de 12 s na api/web, `restart_policy` `any`, `hostname: mongodb`, Traefik v3.6); `config.ts` recusa `TRUST_PROXY=0` em produção (todo cliente teria o IP do Traefik e os rate limits por IP bloqueariam todos juntos); CSP do nginx com `img-src ... blob:` (prévia local do upload); nginx com `absolute_redirect off` e `Cache-Control` imutável de `/assets/` sem `always` (um 404 de asset durante o rollout não fica em cache por um ano); `deploy.sh` rejeita argumento desconhecido, usa padrões para `VITE_*` e, após cada `docker service update`, espera o fim do `monitor` e exige `UpdateStatus.State = completed` (após um rollback o comando sai com 0); `backup.sh` com `umask 077`, remoção do diretório em caso de falha e `SHA256SUMS` com caminhos relativos (a conferência valia só no diretório original); guia corrigido: `migrate-mongo status` → `node dist/scripts/migrate.js status` (o config do migrate-mongo não tem a conexão), preparação de `/opt/backups/mini-saas` e do log do cron com dono `deploy`, remover `CHOKIDAR_USEPOLLING` do `.env` de produção; scripts com bit de execução no índice do git (`git update-index --chmod=+x`). Verificação num Swarm local (Docker Desktop 29.9, stack com outro nome — o projeto do compose de dev também se chama `mini-saas` e compartilharia os volumes, aviso em `docs/deploy.md`): primeira subida do zero com `deploy.sh --skip-build` (Mongo inicia o replica set e cria o usuário, migrations e índices aplicados); cookies `__Host-access_token`/`__Secure-refresh_token` (`Path=/api/auth`)/`__Host-csrf_token` e sticky `mini_saas_lb` `Secure`, cadastro e CRUD via HTTPS com CSRF; http → 308 https; headers/cache do nginx (`index.html` no-store, assets imutáveis, fallback SPA); rollout com `--force` de api, web, worker e scheduler sob requisições contínuas → 837/837 com 200; imagem com healthcheck quebrado → `rollback_completed` automático com 380/380 requisições 200; backup → produto apagado → restore a partir de uma cópia do backup em outro diretório (`--with-media`) → login e produto de volta. **Pendentes** (exigem a VPS, o domínio e o token do Cloudflare): executar o guia numa VPS nova, certificado wildcard via DNS-01 e reinício do nó.
 
 ### Sprint 13 — Hardening e polimento
 - [ ] Revisão de segurança: rotas sem `authenticate`, uso de `runAsPlatform`, `$lookup` sem tenant, campos sensíveis em respostas, logs com dados sensíveis.

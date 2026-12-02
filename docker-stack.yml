@@ -1,0 +1,407 @@
+# Stack de produção (Docker Swarm, nó único) — PRD §26.5.
+# Deploy: ./scripts/deploy.sh (exporta as variáveis do .env com o parser seguro e interpola ${...}).
+# Redes e secrets são externos: criados antes do deploy (§27.5, §27.6, §27.9). `$$` escapa `$` para
+# o shell do container. Configs do Swarm são imutáveis: ao alterar os scripts do Mongo, renomeie o
+# config (ex.: mongo_healthcheck_v2). Após mudar `resources`, confira se a soma cabe na VPS.
+
+x-app-file-env: &app-file-env
+  MONGO_APP_PASSWORD_FILE: /run/secrets/MONGO_APP_PASSWORD
+  REDIS_QUEUE_PASSWORD_FILE: /run/secrets/REDIS_QUEUE_PASSWORD
+  REDIS_CACHE_PASSWORD_FILE: /run/secrets/REDIS_CACHE_PASSWORD
+  MEDIA_SIGNING_SECRET_FILE: /run/secrets/MEDIA_SIGNING_SECRET
+
+x-restart: &restart
+  # any: um container encerrado com código 0 (ex.: SIGTERM após healthcheck unhealthy, com
+  # graceful shutdown) fica `Complete` e, com on-failure, nunca seria recriado.
+  condition: any
+  delay: 10s
+  max_attempts: 10
+  window: 120s
+
+services:
+  traefik:
+    # v3.6+: as versões anteriores falham contra o Docker Engine 29+ (API mínima 1.44).
+    image: traefik:v3.6
+    command:
+      - --providers.swarm=true
+      - --providers.swarm.exposedByDefault=false
+      - --providers.swarm.network=traefik_public
+      - --entryPoints.web.address=:80
+      - --entryPoints.web.http.redirections.entryPoint.to=websecure
+      - --entryPoints.web.http.redirections.entryPoint.scheme=https
+      - --entryPoints.websecure.address=:443
+      # Faixas do Cloudflare (https://www.cloudflare.com/ips/): só elas definem X-Forwarded-* (§11.7).
+      - --entryPoints.web.forwardedHeaders.trustedIPs=173.245.48.0/20,103.21.244.0/22,103.22.200.0/22,103.31.4.0/22,141.101.64.0/18,108.162.192.0/18,190.93.240.0/20,188.114.96.0/20,197.234.240.0/22,198.41.128.0/17,162.158.0.0/15,104.16.0.0/13,104.24.0.0/14,172.64.0.0/13,131.0.72.0/22,2400:cb00::/32,2606:4700::/32,2803:f800::/32,2405:b500::/32,2405:8100::/32,2a06:98c0::/29,2c0f:f248::/32
+      - --entryPoints.websecure.forwardedHeaders.trustedIPs=173.245.48.0/20,103.21.244.0/22,103.22.200.0/22,103.31.4.0/22,141.101.64.0/18,108.162.192.0/18,190.93.240.0/20,188.114.96.0/20,197.234.240.0/22,198.41.128.0/17,162.158.0.0/15,104.16.0.0/13,104.24.0.0/14,172.64.0.0/13,131.0.72.0/22,2400:cb00::/32,2606:4700::/32,2803:f800::/32,2405:b500::/32,2405:8100::/32,2a06:98c0::/29,2c0f:f248::/32
+      - --entryPoints.ping.address=:8082
+      - --ping=true
+      - --ping.entryPoint=ping
+      # Wildcard exige DNS-01: o resolver usa só dnsChallenge (§27.6).
+      - --certificatesResolvers.letsencrypt.acme.email=${ACME_EMAIL}
+      - --certificatesResolvers.letsencrypt.acme.storage=/letsencrypt/acme.json
+      - --certificatesResolvers.letsencrypt.acme.dnsChallenge=true
+      - --certificatesResolvers.letsencrypt.acme.dnsChallenge.provider=cloudflare
+      - --certificatesResolvers.letsencrypt.acme.dnsChallenge.resolvers=1.1.1.1:53,1.0.0.1:53
+      - --log.level=INFO
+      - --accessLog=true
+      - --api.dashboard=false
+    environment:
+      CF_DNS_API_TOKEN_FILE: /run/secrets/CLOUDFLARE_DNS_API_TOKEN
+    secrets:
+      - CLOUDFLARE_DNS_API_TOKEN
+    ports:
+      - { target: 80, published: 80, protocol: tcp, mode: host }
+      - { target: 443, published: 443, protocol: tcp, mode: host }
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - letsencrypt:/letsencrypt
+    networks: [traefik_public]
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'traefik',
+          'healthcheck',
+          '--ping',
+          '--ping.entryPoint=ping',
+          '--entryPoints.ping.address=:8082',
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    deploy:
+      placement:
+        constraints: [node.role == manager]
+      restart_policy: *restart
+      # Portas em modo host: nunca duas instâncias ao mesmo tempo.
+      update_config: { order: stop-first, failure_action: rollback }
+      resources:
+        limits: { cpus: '0.50', memory: 256M }
+        reservations: { cpus: '0.10', memory: 64M }
+      labels:
+        - traefik.enable=true
+        - traefik.http.middlewares.secure-headers.headers.stsSeconds=31536000
+        - traefik.http.middlewares.secure-headers.headers.stsIncludeSubdomains=true
+        - traefik.http.middlewares.secure-headers.headers.stsPreload=true
+        - traefik.http.middlewares.secure-headers.headers.contentTypeNosniff=true
+        - traefik.http.middlewares.secure-headers.headers.frameDeny=true
+        - traefik.http.middlewares.secure-headers.headers.referrerPolicy=strict-origin-when-cross-origin
+        - traefik.http.middlewares.www-to-apex.redirectRegex.regex=^https://www\.(.+)
+        - traefik.http.middlewares.www-to-apex.redirectRegex.replacement=https://$${1}
+        - traefik.http.middlewares.www-to-apex.redirectRegex.permanent=true
+        - traefik.http.middlewares.compress.compress=true
+        # serviço fictício exigido pelo provider para labels de middleware em serviço sem rota
+        - traefik.http.services.noop.loadbalancer.server.port=9999
+
+  api:
+    image: ${REGISTRY}/mini-saas-api:${IMAGE_TAG}
+    command: ['/app/docker/entrypoint-api.sh']
+    env_file: .env
+    environment:
+      <<: *app-file-env
+      JWT_ACCESS_SECRET_FILE: /run/secrets/JWT_ACCESS_SECRET
+      JWT_REFRESH_SECRET_FILE: /run/secrets/JWT_REFRESH_SECRET
+      CSRF_SECRET_FILE: /run/secrets/CSRF_SECRET
+      NODE_OPTIONS: --max-old-space-size=512
+    # A api não recebe OPENAI_API_KEY nem SMTP_PASSWORD (§9.4).
+    secrets:
+      - MONGO_APP_PASSWORD
+      - REDIS_QUEUE_PASSWORD
+      - REDIS_CACHE_PASSWORD
+      - MEDIA_SIGNING_SECRET
+      - JWT_ACCESS_SECRET
+      - JWT_REFRESH_SECRET
+      - CSRF_SECRET
+    volumes:
+      - media:/data/media
+    networks: [traefik_public, mini-saas_internal]
+    # Graceful shutdown: health 503 → drenagem (12 s) → io.close() → server.close() (25 s) → filas,
+    # Redis e Mongo.
+    stop_grace_period: 45s
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+    deploy:
+      replicas: 2
+      restart_policy: *restart
+      update_config:
+        parallelism: 1
+        delay: 10s
+        order: start-first
+        failure_action: rollback
+        monitor: 60s
+      rollback_config:
+        parallelism: 1
+        order: start-first
+      resources:
+        limits: { cpus: '1.00', memory: 768M }
+        reservations: { cpus: '0.25', memory: 256M }
+      labels:
+        - traefik.enable=true
+        - traefik.swarm.network=traefik_public
+        - traefik.http.routers.api.rule=Host(`${DOMAIN}`) && (PathPrefix(`/api`) || PathPrefix(`/socket.io`) || PathPrefix(`/admin/queues`))
+        - traefik.http.routers.api.priority=100
+        - traefik.http.routers.api.entryPoints=websecure
+        - traefik.http.routers.api.tls=true
+        - traefik.http.routers.api.tls.certResolver=letsencrypt
+        - traefik.http.routers.api.tls.domains[0].main=${DOMAIN}
+        - traefik.http.routers.api.tls.domains[0].sans=*.${DOMAIN}
+        - traefik.http.routers.api.middlewares=secure-headers@swarm
+        - traefik.http.services.api.loadbalancer.server.port=3000
+        - traefik.http.services.api.loadbalancer.healthCheck.path=/api/health
+        - traefik.http.services.api.loadbalancer.healthCheck.interval=10s
+        - traefik.http.services.api.loadbalancer.healthCheck.timeout=3s
+        # Sticky session para o Socket.IO com várias réplicas (D-15).
+        - traefik.http.services.api.loadbalancer.sticky.cookie=true
+        - traefik.http.services.api.loadbalancer.sticky.cookie.name=mini_saas_lb
+        - traefik.http.services.api.loadbalancer.sticky.cookie.secure=true
+        - traefik.http.services.api.loadbalancer.sticky.cookie.httpOnly=true
+
+  web:
+    image: ${REGISTRY}/mini-saas-web:${IMAGE_TAG}
+    networks: [traefik_public]
+    # Drenagem de 12 s no encerramento (docker/web/entrypoint-web.sh).
+    stop_grace_period: 30s
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8080/health']
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    deploy:
+      replicas: 2
+      restart_policy: *restart
+      update_config:
+        parallelism: 1
+        delay: 5s
+        order: start-first
+        failure_action: rollback
+        monitor: 30s
+      rollback_config: { parallelism: 1, order: start-first }
+      resources:
+        limits: { cpus: '0.25', memory: 128M }
+        reservations: { cpus: '0.05', memory: 32M }
+      labels:
+        - traefik.enable=true
+        - traefik.swarm.network=traefik_public
+        - traefik.http.routers.web.rule=Host(`${DOMAIN}`) || Host(`www.${DOMAIN}`)
+        - traefik.http.routers.web.priority=1
+        - traefik.http.routers.web.entryPoints=websecure
+        - traefik.http.routers.web.tls=true
+        - traefik.http.routers.web.tls.certResolver=letsencrypt
+        - traefik.http.routers.web.tls.domains[0].main=${DOMAIN}
+        - traefik.http.routers.web.tls.domains[0].sans=*.${DOMAIN}
+        - traefik.http.routers.web.middlewares=www-to-apex@swarm,secure-headers@swarm,compress@swarm
+        - traefik.http.services.web.loadbalancer.server.port=8080
+        - traefik.http.services.web.loadbalancer.healthCheck.path=/health
+        - traefik.http.services.web.loadbalancer.healthCheck.interval=10s
+
+  worker:
+    image: ${REGISTRY}/mini-saas-api:${IMAGE_TAG}
+    command: ['/app/docker/entrypoint-worker.sh', 'worker']
+    env_file: .env
+    environment:
+      <<: *app-file-env
+      OPENAI_API_KEY_FILE: /run/secrets/OPENAI_API_KEY
+      SMTP_PASSWORD_FILE: /run/secrets/SMTP_PASSWORD
+      NODE_OPTIONS: --max-old-space-size=768
+    secrets:
+      - MONGO_APP_PASSWORD
+      - REDIS_QUEUE_PASSWORD
+      - REDIS_CACHE_PASSWORD
+      - MEDIA_SIGNING_SECRET
+      - OPENAI_API_KEY
+      - SMTP_PASSWORD
+    volumes:
+      - media:/data/media
+    # Nunca em traefik_public: só a rede interna e a de saída (OpenAI/SMTP).
+    networks: [mini-saas_internal, mini-saas_egress]
+    # Tempo para os jobs ativos terminarem (respostas do chat têm teto de 3 min e são retomadas).
+    stop_grace_period: 90s
+    healthcheck:
+      test: ['CMD', 'node', 'dist/scripts/healthcheck-redis.js']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    deploy:
+      replicas: 1
+      restart_policy: *restart
+      update_config: { order: start-first, failure_action: rollback, monitor: 30s }
+      resources:
+        limits: { cpus: '1.50', memory: 1024M }
+        reservations: { cpus: '0.50', memory: 384M }
+
+  # Só usa o redis_queue (e o Mongo no wait-for-deps): sem o secret do redis_cache.
+  scheduler:
+    image: ${REGISTRY}/mini-saas-api:${IMAGE_TAG}
+    command: ['/app/docker/entrypoint-worker.sh', 'scheduler']
+    env_file: .env
+    environment:
+      MONGO_APP_PASSWORD_FILE: /run/secrets/MONGO_APP_PASSWORD
+      REDIS_QUEUE_PASSWORD_FILE: /run/secrets/REDIS_QUEUE_PASSWORD
+      NODE_OPTIONS: --max-old-space-size=160
+    secrets:
+      - MONGO_APP_PASSWORD
+      - REDIS_QUEUE_PASSWORD
+    networks: [mini-saas_internal, mini-saas_egress]
+    healthcheck:
+      test: ['CMD', 'node', 'dist/scripts/healthcheck-redis.js']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 45s
+    deploy:
+      replicas: 1
+      restart_policy: *restart
+      update_config: { order: stop-first, failure_action: rollback }
+      resources:
+        limits: { cpus: '0.25', memory: 256M }
+        reservations: { cpus: '0.05', memory: 96M }
+
+  mongodb:
+    image: mongo:8.0
+    # O Swarm só publica o task no DNS depois do healthcheck passar, e o healthcheck depende do
+    # rs.initiate com host `mongodb:27017` resolvendo para o próprio container: o hostname (via
+    # /etc/hosts) quebra esse ciclo.
+    hostname: mongodb
+    entrypoint: ['/bin/bash', '/docker/mongo/mongo-entrypoint.sh']
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD_FILE: /run/secrets/MONGO_ROOT_PASSWORD
+      MONGO_APP_USER: ${MONGO_APP_USER}
+      MONGO_APP_PASSWORD_FILE: /run/secrets/MONGO_APP_PASSWORD
+      MONGO_DB: ${MONGO_DB}
+      MONGO_REPLICA_SET: ${MONGO_REPLICA_SET}
+    secrets:
+      - MONGO_ROOT_PASSWORD
+      - MONGO_APP_PASSWORD
+      - MONGO_KEYFILE
+    configs:
+      - source: mongo_entrypoint
+        target: /docker/mongo/mongo-entrypoint.sh
+      - source: mongo_healthcheck
+        target: /docker/mongo/mongo-healthcheck.js
+    volumes:
+      - mongodb_data:/data/db
+      - mongodb_config:/data/configdb
+    networks: [mini-saas_internal]
+    stop_grace_period: 60s
+    # Idempotente: ping, rs.initiate na primeira vez e criação do usuário da aplicação (§26.6).
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--nodb', '--file', '/docker/mongo/mongo-healthcheck.js']
+      interval: 15s
+      timeout: 15s
+      retries: 10
+      start_period: 60s
+    deploy:
+      replicas: 1
+      endpoint_mode: dnsrr
+      restart_policy: *restart
+      # Nunca dois mongod no mesmo volume.
+      update_config: { order: stop-first, failure_action: rollback }
+      resources:
+        limits: { cpus: '1.50', memory: 2048M }
+        reservations: { cpus: '0.50', memory: 1024M }
+
+  redis_queue:
+    image: redis:7.4-alpine
+    command:
+      - sh
+      - -c
+      - exec redis-server --appendonly yes --appendfsync everysec --maxmemory 512mb --maxmemory-policy noeviction --requirepass "$$(cat /run/secrets/REDIS_QUEUE_PASSWORD)"
+    secrets: [REDIS_QUEUE_PASSWORD]
+    volumes:
+      - redis_queue_data:/data
+    networks: [mini-saas_internal]
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'redis-cli --no-auth-warning -a "$$(cat /run/secrets/REDIS_QUEUE_PASSWORD)" ping | grep -q PONG',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    deploy:
+      replicas: 1
+      restart_policy: *restart
+      update_config: { order: stop-first }
+      resources:
+        limits: { cpus: '0.50', memory: 640M }
+        reservations: { cpus: '0.10', memory: 128M }
+
+  redis_cache:
+    image: redis:7.4-alpine
+    command:
+      - sh
+      - -c
+      - exec redis-server --appendonly no --save "" --maxmemory 256mb --maxmemory-policy allkeys-lru --requirepass "$$(cat /run/secrets/REDIS_CACHE_PASSWORD)"
+    secrets: [REDIS_CACHE_PASSWORD]
+    volumes:
+      - redis_cache_data:/data
+    networks: [mini-saas_internal]
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'redis-cli --no-auth-warning -a "$$(cat /run/secrets/REDIS_CACHE_PASSWORD)" ping | grep -q PONG',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    deploy:
+      replicas: 1
+      restart_policy: *restart
+      update_config: { order: stop-first }
+      resources:
+        limits: { cpus: '0.50', memory: 320M }
+        reservations: { cpus: '0.05', memory: 64M }
+
+configs:
+  mongo_entrypoint:
+    file: ./docker/mongo/mongo-entrypoint.sh
+  mongo_healthcheck:
+    file: ./docker/mongo/mongo-healthcheck.js
+
+volumes:
+  mongodb_data:
+  mongodb_config:
+  redis_queue_data:
+  redis_cache_data:
+  media:
+  letsencrypt:
+
+networks:
+  traefik_public:
+    external: true
+  mini-saas_internal:
+    external: true
+  mini-saas_egress:
+    external: true
+
+secrets:
+  CLOUDFLARE_DNS_API_TOKEN: { external: true }
+  MONGO_ROOT_PASSWORD: { external: true }
+  MONGO_APP_PASSWORD: { external: true }
+  MONGO_KEYFILE: { external: true }
+  REDIS_QUEUE_PASSWORD: { external: true }
+  REDIS_CACHE_PASSWORD: { external: true }
+  JWT_ACCESS_SECRET: { external: true }
+  JWT_REFRESH_SECRET: { external: true }
+  CSRF_SECRET: { external: true }
+  MEDIA_SIGNING_SECRET: { external: true }
+  OPENAI_API_KEY: { external: true }
+  SMTP_PASSWORD: { external: true }

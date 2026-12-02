@@ -32,7 +32,7 @@ Públicas, sem host check, CSRF ou rate limit.
 
 | Método | Rota                | Resposta                                                                                                                           |
 | ------ | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/api/health`       | `200 { status: 'ok' }` sem I/O; `503` durante o graceful shutdown                                                                  |
+| GET    | `/api/health`       | `200 { status: 'ok' }` sem I/O; `503` durante o graceful shutdown (em produção, inclusive nos 12 s de drenagem antes de fechar)    |
 | GET    | `/api/health/ready` | `200 { status: 'ok', mongo, redisQueue, redisCache }` (`'up'`); `503` com `status: 'error'` se alguma dependência estiver `'down'` |
 
 ## Sessão, cookies e CSRF

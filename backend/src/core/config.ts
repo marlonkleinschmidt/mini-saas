@@ -131,6 +131,15 @@ const schema = z
     if (!env.APP_URL.startsWith('https://')) {
       ctx.addIssue({ code: 'custom', path: ['APP_URL'], message: 'Produção exige https://' });
     }
+    // A api só roda atrás de proxy (§11.7): com 0, req.ip seria o IP do Traefik para todo cliente
+    // e os rate limits por IP bloqueariam todos juntos.
+    if (env.TRUST_PROXY < 1) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['TRUST_PROXY'],
+        message: 'Produção exige ao menos 1 (2 com o proxy do Cloudflare)',
+      });
+    }
   });
 
 export type AppConfig = z.infer<typeof schema>;

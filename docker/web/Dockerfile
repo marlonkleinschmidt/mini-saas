@@ -25,4 +25,8 @@ FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
 COPY docker/web/nginx.conf /etc/nginx/conf.d/default.conf
 COPY docker/web/security-headers.inc /etc/nginx/conf.d/security-headers.inc
 COPY --from=build /app/frontend/dist /usr/share/nginx/html
+COPY --chmod=755 docker/web/entrypoint-web.sh /usr/local/bin/entrypoint-web.sh
 EXPOSE 8080
+# Drenagem no encerramento; o entrypoint repassa ao /docker-entrypoint.sh original da imagem.
+ENTRYPOINT ["/usr/local/bin/entrypoint-web.sh"]
+CMD []
