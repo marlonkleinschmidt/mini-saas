@@ -1013,3 +1013,8 @@ Documentação complementar em [`docs/`](docs/): [arquitetura](docs/arquitetura.
 [filas](docs/filas.md), [tempo real](docs/tempo-real.md), [agente de IA](docs/agente-ia.md),
 [frontend](docs/frontend.md), [operação](docs/operacao.md), [deploy](docs/deploy.md) e
 [backup e restore](docs/backup-restore.md).
+
+---
+💡 Um aprendizado importante:
+A IA não substitui a engenharia. Quando combinada com requisitos bem definidos, contexto arquitetural e execução organizada, torna-se uma poderosa ferramenta de desenvolvimento.
+A IA acelera. A arquitetura sustenta. A engenharia transforma ideias em produtos
