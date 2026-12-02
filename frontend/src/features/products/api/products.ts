@@ -9,6 +9,7 @@ import type {
   ProductInput,
   ProductListQuery,
   ProductUpdateInput,
+  TaskDTO,
 } from '@mini-saas/shared';
 
 type Data<T> = { data: T };
@@ -61,4 +62,33 @@ export async function uploadProductImage(
     },
   });
   return response.data.data;
+}
+
+/** §20.2 — envia o CSV com progresso; o processamento é em segundo plano (202 com a tarefa). */
+export async function importProducts(
+  file: File,
+  onProgress: (percent: number) => void,
+  signal?: AbortSignal,
+): Promise<TaskDTO> {
+  const body = new FormData();
+  body.append('file', file);
+  const response = await api.post<Data<{ task: TaskDTO }>>('/products/import', body, {
+    signal,
+    timeout: 0,
+    onUploadProgress: (event) => {
+      if (event.total) onProgress((event.loaded / event.total) * 100);
+    },
+  });
+  return response.data.data.task;
+}
+
+/** Modelo de CSV (rota autenticada: baixado como blob e salvo pelo navegador). */
+export async function downloadImportTemplate(): Promise<void> {
+  const response = await api.get<Blob>('/products/import/template', { responseType: 'blob' });
+  const url = URL.createObjectURL(response.data);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'modelo-importacao-produtos.csv';
+  link.click();
+  URL.revokeObjectURL(url);
 }

@@ -91,3 +91,23 @@ export const productListQuerySchema = listQuerySchema
 export type ProductInput = z.infer<typeof productInputSchema>;
 export type ProductUpdateInput = z.infer<typeof productUpdateSchema>;
 export type ProductListQuery = z.infer<typeof productListQuerySchema>;
+
+// §20.2 — importação CSV: colunas do cabeçalho (UTF-8, separador `,` ou `;`), limite de linhas e
+// quantidade de erros por linha detalhados no resultado da tarefa.
+export const PRODUCT_IMPORT_COLUMNS = [
+  'name',
+  'description',
+  'price',
+  'category',
+  'sku',
+  'stock',
+  'status',
+  'imageUrl',
+] as const;
+export type ProductImportColumn = (typeof PRODUCT_IMPORT_COLUMNS)[number];
+export const PRODUCT_IMPORT_REQUIRED_COLUMNS = ['name', 'price', 'category'] as const;
+export const PRODUCT_IMPORT_MAX_ROWS = 10_000;
+export const PRODUCT_IMPORT_MAX_ERRORS = 100;
+
+// POST /api/products/import (multipart): só o campo de arquivo `file`, sem campos de texto.
+export const productImportBodySchema = z.object({}).strict();

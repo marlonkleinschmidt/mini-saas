@@ -1,4 +1,4 @@
-import { Eye, Package, Pencil, Plus, SearchX, Trash2 } from 'lucide-react';
+import { Eye, Package, Pencil, Plus, SearchX, Trash2, Upload } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -17,6 +17,7 @@ import {
 } from '../../../components/ui';
 import { formatBRL, formatNumber } from '../../../lib/format';
 import { useAuth } from '../../auth/components/auth-provider';
+import { CatalogActions } from '../components/catalog-actions';
 import { DeleteProductDialog } from '../components/delete-product-dialog';
 import { ProductFilters } from '../components/product-filters';
 import { ProductImage } from '../components/product-image';
@@ -112,6 +113,7 @@ export function ProductsPage() {
   const canCreate = can('products:create');
   const canUpdate = can('products:update');
   const canDelete = can('products:delete');
+  const canImport = can('products:import');
   const actions = { canUpdate, canDelete, onDelete: setToDelete };
 
   const columns: TableColumn<ProductDTO>[] = [
@@ -280,12 +282,21 @@ export function ProductsPage() {
             : `${formatNumber(total)} ${total === 1 ? 'produto' : 'produtos'}${hasFilters ? (total === 1 ? ' encontrado' : ' encontrados') : ''}`
         }
         actions={
-          canCreate && (
-            <Link to='/produtos/novo' className={buttonVariants()}>
-              <Plus className='size-4' />
-              Novo produto
-            </Link>
-          )
+          <>
+            <CatalogActions filters={filters} />
+            {canImport && (
+              <Link to='/produtos/importar' className={buttonVariants({ variant: 'secondary' })}>
+                <Upload className='size-4' />
+                Importar CSV
+              </Link>
+            )}
+            {canCreate && (
+              <Link to='/produtos/novo' className={buttonVariants()}>
+                <Plus className='size-4' />
+                Novo produto
+              </Link>
+            )}
+          </>
         }
       />
       <ProductFilters

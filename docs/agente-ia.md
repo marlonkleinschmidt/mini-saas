@@ -47,6 +47,17 @@ sequenceDiagram
 Só produtos `active` aparecem (as estatísticas informam os arquivados à parte). `inStockOnly` exclui
 estoque zerado; produto sem controle de estoque conta como disponível.
 
+## Resumo do catálogo (`ai.catalog-summary`)
+
+Disparado por `POST /api/ai/catalog-summary` (owner/admin, [API](api.md#disparos)). O worker reúne as
+mesmas estatísticas da tool `get_catalog_stats` e uma amostra aleatória de até 50 produtos ativos
+(opcionalmente de uma categoria) e faz uma única chamada ao modelo, sem tools, com o prompt versionado
+`modules/ai/prompts/catalog-summary.ts` (até ~300 palavras: visão geral, mix de categorias, faixas de
+preço, lacunas e sugestões; dados dos produtos tratados como conteúdo, nunca como instrução). Limite
+de 2 minutos por chamada. O resultado (`{ summary }`, Markdown) fica na tarefa; a tela
+`/tarefas/:id` mostra o texto com botão de copiar. Sem produtos ativos ou com erro definitivo da
+OpenAI, a tarefa falha com mensagem amigável.
+
 ## Isolamento e segurança
 
 - As tools **não recebem** `tenantId` do modelo: consultam o `ProductService` dentro do contexto do

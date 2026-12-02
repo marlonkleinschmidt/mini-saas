@@ -1,7 +1,13 @@
 // §12.11 — background_tasks (coleção de tenant): tarefas em segundo plano disparadas por um usuário.
 // A api cria a task (`queued`) e enfileira o job; o `createProcessor` do worker atualiza status,
 // progresso e resultado (§15.5).
-import { TASK_STATUSES, TASK_TYPES, type TaskStatus, type TaskType } from '@mini-saas/shared';
+import {
+  TASK_STATUSES,
+  TASK_TYPES,
+  type ImportStatsDTO,
+  type TaskStatus,
+  type TaskType,
+} from '@mini-saas/shared';
 import { model, Schema, type HydratedDocument, type Types } from 'mongoose';
 
 import { createTenantSchema } from '../../base/mongoose/base-schema.js';
@@ -9,7 +15,8 @@ import { createTenantSchema } from '../../base/mongoose/base-schema.js';
 export interface TaskResult {
   mediaFileId?: Types.ObjectId;
   summary?: string;
-  stats?: Record<string, number>;
+  /** Importação CSV (§20.2): até 100 erros detalhados. */
+  stats?: ImportStatsDTO;
 }
 
 export interface TaskError {

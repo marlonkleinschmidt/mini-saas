@@ -98,9 +98,12 @@ A sessão usa cookies `httpOnly` (nunca `Authorization`). Em produção os nomes
 | `POST /api/auth/reset-password`     | 15 min | 10     | IP                                           |
 | `POST /api/auth/invitations/accept` | 15 min | 10     | IP                                           |
 | `POST /api/chat` e retry do chat    | 1 min  | 20\*   | usuário                                      |
+| Uploads e disparos de tarefas\*\*   | 1 min  | 10     | usuário                                      |
 | Rotas autenticadas                  | 1 min  | 300    | usuário                                      |
 
 Excedido → `429 RATE_LIMITED` com o header `Retry-After` (segundos). \* `CHAT_RATE_LIMIT_PER_MINUTE`.
+\*\* `POST /api/media`, `POST /api/products/import`, `POST /api/reports/products-pdf` e
+`POST /api/ai/catalog-summary` dividem o mesmo limite.
 
 ## Empresa
 
@@ -170,6 +173,27 @@ outra empresa → `404`.
   `400`. Sem `sort`, a lista vem do mais recente para o mais antigo.
 - `categories` agrupa por categoria (sem diferenciar maiúsculas/acentos), em ordem alfabética.
 
+### Importação CSV
+
+| Método | Rota                            | Permissão         | Body                                | Resposta                 |
+| ------ | ------------------------------- | ----------------- | ----------------------------------- | ------------------------ |
+| GET    | `/api/products/import/template` | `products:import` | —                                   | arquivo `text/csv`       |
+| POST   | `/api/products/import`          | `products:import` | `multipart/form-data`: `file` (CSV) | `202 { data: { task } }` |
+
+- Só `owner` e `admin`. Arquivo `.csv` em UTF-8 (com ou sem BOM), até `IMPORT_MAX_UPLOAD_MB`
+  (padrão 10 MB) e 10.000 linhas; binário, outra extensão ou outra codificação → `415`; acima do
+  tamanho → `413`. O arquivo é guardado como privado e processado na fila `imports`.
+- Cabeçalho obrigatório na primeira linha, separador `,` ou `;` (detectado pelo cabeçalho). Colunas:
+  `name`, `price`, `category` (obrigatórias), `description`, `sku`, `stock`, `status`
+  (`active`/`ativo` ou `archived`/`arquivado`) e `imageUrl` (https). Preço em reais: `1234,56` ou
+  `1234.56`. Coluna desconhecida, repetida ou obrigatória ausente, arquivo vazio, mais de 10.000
+  linhas ou CSV malformado → a tarefa falha sem gravar nada, com a mensagem do problema.
+- Linhas com `sku` já existente na empresa atualizam o produto; as demais são criadas. Linhas
+  inválidas são puladas e listadas em `result.stats.errors` (`{ line, message }`, até 100, com a
+  linha do arquivo e a mensagem `Coluna X: ...`); as válidas são gravadas em lotes de 500.
+- O mesmo arquivo (mesmo conteúdo) enviado de novo em 1 minuto devolve a mesma tarefa.
+- O modelo (`modelo-importacao-produtos.csv`) tem BOM UTF-8, para o Excel abrir com acentos.
+
 ## Arquivos (media)
 
 | Método | Rota                        | Permissão                 | Body/Query                                          | Resposta                                   |
@@ -192,8 +216,8 @@ outra empresa → `404`.
   minutos (`MEDIA_SIGNED_URL_TTL_SECONDS` arredondado para reaproveitar o cache do navegador).
 - A resposta de `/content` traz `Content-Type` do arquivo, `Content-Disposition` com o nome original,
   `Cache-Control: private` e aceita `Range` (`206`).
-- Imagens de produto são visíveis para toda a empresa. Arquivos `private` (relatórios e importações,
-  a partir da Sprint 10) só para quem os criou e para owner/admin.
+- Imagens de produto são visíveis para toda a empresa. Arquivos `private` (relatórios PDF e CSVs
+  importados) só para quem os criou e para owner/admin.
 
 ## Notificações
 
@@ -251,12 +275,28 @@ Sempre do usuário da sessão (`tasks:own`); id de outro usuário → `404`.
 | GET    | `/api/tasks`     | `status`, `type`, `page`, `pageSize` | lista de `task` |
 | GET    | `/api/tasks/:id` | —                                    | `task`          |
 
+### Disparos
+
+| Método | Rota                        | Permissão              | Body                                  | Resposta                 |
+| ------ | --------------------------- | ---------------------- | ------------------------------------- | ------------------------ |
+| POST   | `/api/reports/products-pdf` | `reports:products_pdf` | `{ category?, status?, q? }`          | `202 { data: { task } }` |
+| POST   | `/api/ai/catalog-summary`   | `ai:catalog_summary`   | `{ category? }`                       | `202 { data: { task } }` |
+| POST   | `/api/products/import`      | `products:import`      | ver [Importação CSV](#importacao-csv) | `202 { data: { task } }` |
+
+Os três são só de `owner`/`admin` (`member` → `403`); campos extras → `400`.
+
 - `task`: `{ id, type, status, progress, result, error, createdAt, finishedAt }`; `type` ∈
   `report.products_pdf`, `import.products_csv`, `ai.catalog_summary`; `status` ∈ `queued`,
   `running`, `completed`, `failed`; `progress` de 0 a 100.
-- Os disparos (`POST /api/reports/products-pdf`, `POST /api/ai/catalog-summary`,
-  `POST /api/products/import`) entram na Sprint 10 e respondem `202 { data: { task } }`. O mesmo
-  disparo repetido dentro de 1 minuto devolve a mesma tarefa.
+- `result` da tarefa concluída: `report.products_pdf` → `{ mediaFileId }` (PDF privado; baixe com
+  `GET /api/media/:id/signed-url?disposition=attachment`); `ai.catalog_summary` → `{ summary }`
+  (Markdown); `import.products_csv` → `{ stats: { total, created, updated, failed, errors } }`.
+- O mesmo disparo (mesmo usuário, tipo e corpo) repetido dentro de 1 minuto devolve a mesma tarefa.
+- PDF: capa, sumário por categoria, tabela ordenada por categoria e nome, rodapé "Página X de Y",
+  marca d'água "Confidencial — {empresa}", metadados e anexo `produtos.csv` (separador `;`). Usa os
+  mesmos filtros da listagem de produtos (`q`, `category`, `status`).
+- Resumo por IA: até ~300 palavras sobre os produtos ativos (opcionalmente de uma categoria);
+  catálogo sem produtos ativos → tarefa `failed` com mensagem amigável.
 - Ao concluir ou falhar, o usuário recebe uma notificação com link para `/tarefas/:id`; status e
   progresso chegam em tempo real por `task:updated`.
 

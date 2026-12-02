@@ -14,6 +14,7 @@ import {
 } from '../../../components/ui';
 import { ApiError } from '../../../lib/api';
 import { formatDateTime } from '../../../lib/format';
+import { TaskResult } from '../components/task-result';
 import { TaskProgress, TaskStatusBadge } from '../components/task-status';
 import { useTask } from '../hooks/use-tasks';
 import { TASK_TYPE_LABELS } from '../labels';
@@ -86,6 +87,7 @@ function TaskDetail({ task }: { task: TaskDTO }) {
           )}
         </CardContent>
       </Card>
+      <TaskResult task={task} />
     </div>
   );
 }
@@ -107,8 +109,8 @@ function LoadedTask({ id }: { id: string }) {
 }
 
 /**
- * §21.3 — /tarefas/:id: status, progresso em tempo real e erro. O resultado de cada tipo (baixar
- * PDF, resumo, estatísticas da importação) entra com os processadores da Sprint 10.
+ * §21.3 — /tarefas/:id: status, progresso em tempo real, erro e o resultado de cada tipo (baixar
+ * PDF, resumo por IA, estatísticas e erros da importação).
  */
 export function TaskDetailPage() {
   const { id } = useParams();

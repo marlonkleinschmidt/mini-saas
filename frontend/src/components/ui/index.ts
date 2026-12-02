@@ -17,6 +17,7 @@ export * from './form-field';
 export * from './glow-orb';
 export * from './icon-button';
 export * from './input';
+export * from './markdown';
 export * from './page-header';
 export * from './pagination';
 export * from './password-input';

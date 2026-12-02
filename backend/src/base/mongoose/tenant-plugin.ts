@@ -92,7 +92,9 @@ export function tenantPlugin(schema: Schema): void {
     if (tenantId === null) return;
 
     assertSameTenant(this.getFilter().tenantId, tenantId);
-    this.where({ tenantId });
+    // ObjectId explícito: em `Query.cursor()` o filtro é convertido antes deste hook, e um tenantId
+    // em string não casaria com nenhum documento.
+    this.where({ tenantId: new Types.ObjectId(tenantId) });
 
     const op = this.op ?? '';
     if (REPLACE_OPS.has(op)) {

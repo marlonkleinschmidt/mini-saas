@@ -7,14 +7,29 @@ serviço **worker**, um `Worker` por fila. O serviço **scheduler** apenas regis
 
 | Fila          | Jobs                                                                            | Concorrência            | Tentativas / backoff |
 | ------------- | ------------------------------------------------------------------------------- | ----------------------- | -------------------- |
-| `ai`          | `chat.reply`                                                                    | `WORKER_CONCURRENCY_AI` | 2 / exponencial 5 s  |
+| `ai`          | `chat.reply`, `ai.catalog-summary`                                              | `WORKER_CONCURRENCY_AI` | 2 / exponencial 5 s  |
 | `email`       | `email.send`                                                                    | 5                       | 5 / exponencial 30 s |
+| `reports`     | `report.products-pdf`                                                           | 2                       | 3 / exponencial 10 s |
+| `imports`     | `import.products-csv`                                                           | 2                       | 3 / exponencial 10 s |
 | `maintenance` | `tokens.cleanup`, `media.orphans-cleanup`, `tasks.prune`, `chat.stuck-recovery` | 1                       | 3 / exponencial 60 s |
 
 A fila `ai` tem `limiter` de 50 jobs por minuto (proteção da cota da OpenAI). O `chat.reply` usa
 `jobId = chat-{id da resposta}` (com um sufixo novo a cada "tentar novamente") e ignora respostas
-que já terminaram. Erros 4xx da OpenAI (exceto 408/409/429) e chave ausente não são repetidos. As
-filas `reports` e `imports` (e o job `ai.catalog-summary`) entram com a Sprint 10.
+que já terminaram. Erros 4xx da OpenAI (exceto 408/409/429) e chave ausente não são repetidos.
+
+Os jobs de tarefas (`report.products-pdf`, `import.products-csv`, `ai.catalog-summary`) usam
+`jobId = taskId`. O worker escolhe o processador pelo nome do job; nome desconhecido falha sem nova
+tentativa.
+
+- **`report.products-pdf`**: uma única leitura do banco (cursor) grava as linhas em arquivos
+  temporários em `MEDIA_ROOT/tmp` (NDJSON para o PDF e o CSV do anexo), monta o PDF com PDFKit e o
+  finaliza com pdf-lib (marca d'água, metadados, anexo). O arquivo vai para o armazenamento de media
+  como privado e o id é salvo na tarefa antes do fim: uma nova tentativa reaproveita o PDF pronto.
+- **`import.products-csv`**: lê o CSV em stream (`csv-parse`) duas vezes: a primeira confere
+  cabeçalho, formato e limite de linhas (erro → falha definitiva, nada gravado); a segunda valida
+  cada linha e grava em lotes de 500 com `tenantBulkUpsert` (upsert por SKU). Ao terminar, publica
+  `product.changed` para as listas abertas recarregarem.
+- **`ai.catalog-summary`**: ver [Agente de IA](agente-ia.md#resumo-do-catalogo-aicatalog-summary).
 
 ## Ciclo de vida de uma tarefa
 

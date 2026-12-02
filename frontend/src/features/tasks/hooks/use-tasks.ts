@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router';
 
 import { toast } from '../../../components/ui';
 import { errorMessage } from '../../../lib/form';
@@ -29,8 +30,8 @@ export function useTask(id: string) {
 interface StartTaskMessages {
   /** Toast após o 202 (ex.: "Estamos gerando seu relatório."). */
   title: string;
-  /** Toast de erro (o detalhe vem do backend). */
-  errorTitle: string;
+  /** Toast de erro (o detalhe vem do backend); sem ele, a tela mostra o erro no próprio campo. */
+  errorTitle?: string;
 }
 
 /**
@@ -43,13 +44,18 @@ export function useStartTask<TInput>(
   messages: StartTaskMessages,
 ) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   return useMutation({
     mutationFn: start,
     onSuccess: (task) => {
       queryClient.setQueryData(taskKeys.detail(task.id), task);
       void queryClient.invalidateQueries({ queryKey: taskKeys.lists() });
-      toast.info(messages.title, 'Você será notificado quando ficar pronto.');
+      toast.info(messages.title, 'Você será notificado quando ficar pronto.', {
+        action: { label: 'Acompanhar', onClick: () => void navigate(`/tarefas/${task.id}`) },
+      });
     },
-    onError: (error) => toast.error(messages.errorTitle, errorMessage(error)),
+    onError: (error) => {
+      if (messages.errorTitle) toast.error(messages.errorTitle, errorMessage(error));
+    },
   });
 }

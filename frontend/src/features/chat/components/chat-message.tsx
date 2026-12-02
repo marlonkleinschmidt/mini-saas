@@ -2,15 +2,13 @@ import { RotateCcw, Sparkles, TriangleAlert } from 'lucide-react';
 import { memo } from 'react';
 import { Link } from 'react-router';
 
-import { Badge, Button, Spinner, toast } from '../../../components/ui';
+import { Badge, Button, Markdown, Spinner, toast } from '../../../components/ui';
 import { cn } from '../../../lib/cn';
 import { errorMessage } from '../../../lib/form';
 import { formatBRL } from '../../../lib/format';
 import { ProductImage } from '../../products/components/product-image';
 import { isAnswering, isOptimisticMessage, useRetryMessage } from '../hooks/use-chat';
 import { streamedText, useStream } from '../stream-store';
-
-import { Markdown } from './markdown';
 
 import type { ChatMessageDTO, ChatStep, ProductSummaryDTO } from '@mini-saas/shared';
 

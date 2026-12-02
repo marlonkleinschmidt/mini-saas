@@ -9,12 +9,12 @@ import { UnrecoverableError, type Job } from 'bullmq';
 import { AIMessage, AIMessageChunk, HumanMessage, type BaseMessage } from 'langchain';
 import mongoose from 'mongoose';
 
-import { AppError } from '../../../base/errors/index.js';
 import { publishEvent } from '../../../base/events/publisher.js';
 import { createProcessor, isFinalAttempt } from '../../../base/jobs/create-processor.js';
 import { config } from '../../../core/config.js';
 import { logger } from '../../../core/logger.js';
 import { createChatAgent } from '../../ai/agent.js';
+import { toUnrecoverableAiError } from '../../ai/llm.js';
 import { ToolActivity } from '../../ai/tools/activity.js';
 import { tenantsService } from '../../tenants/service.js';
 import { getCheckpointer, threadIdFor } from '../checkpointer.js';
@@ -73,25 +73,6 @@ class ReplyWriter {
 
 const isModelOutput = (message: BaseMessage): message is AIMessage | AIMessageChunk =>
   AIMessageChunk.isInstance(message) || AIMessage.isInstance(message);
-
-/**
- * Erros que não adiantam repetir: 4xx da OpenAI (exceto 408/409/429), configuração ausente e erros
- * de aplicação (ex.: tenant divergente na tool). Os demais (rede, 5xx, timeout) seguem o backoff.
- */
-function toUnrecoverable(err: unknown): UnrecoverableError | null {
-  if (err instanceof UnrecoverableError) return err;
-  const status = (err as { status?: unknown } | null)?.status;
-  const clientError =
-    typeof status === 'number' &&
-    status >= 400 &&
-    status < 500 &&
-    ![408, 409, 429].includes(status);
-  const missingConfig = err instanceof Error && err.message.startsWith('Configuração ausente');
-  if (clientError || missingConfig || err instanceof AppError) {
-    return new UnrecoverableError('Falha não retentável ao gerar a resposta do chat.');
-  }
-  return null;
-}
 
 /** Checkpoint da última resposta concluída da conversa (`null`: começa sem histórico). */
 async function baseCheckpoint(data: ChatReplyJobData, threadId: string): Promise<string | null> {
@@ -235,7 +216,10 @@ export const chatReplyProcessor = createProcessor(
     try {
       await generateReply(data, job, signal);
     } catch (err) {
-      const unrecoverable = toUnrecoverable(err);
+      const unrecoverable = toUnrecoverableAiError(
+        err,
+        'Falha não retentável ao gerar a resposta do chat.',
+      );
       if (unrecoverable && unrecoverable !== err) {
         logger.error({ err, jobId: job.id }, 'falha não retentável na resposta do chat');
       }

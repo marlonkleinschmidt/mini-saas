@@ -1,4 +1,4 @@
-// §21.3 — Markdown simples das respostas do agente (parágrafos, títulos, listas, negrito, itálico,
+// §21.3 — Markdown simples (respostas do agente e resumo do catálogo por IA) (parágrafos, títulos, listas, negrito, itálico,
 // código). Gera elementos React a partir do texto — nenhum HTML do modelo chega ao DOM, então não há
 // o que sanitizar além dos links: só rotas internas do app viram link; endereço externo (ou qualquer
 // esquema como `javascript:`) aparece como texto.

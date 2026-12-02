@@ -23,11 +23,26 @@ export interface UnreadCountDTO {
   count: number;
 }
 
-// §14.12 — resultado de uma tarefa (preenchido pelos processadores da Sprint 10).
+// §20.2 — estatísticas da importação CSV (`errors`: até 100 linhas detalhadas; `line` é a linha
+// do arquivo, contando o cabeçalho).
+export interface ImportRowErrorDTO {
+  line: number;
+  message: string;
+}
+
+export interface ImportStatsDTO {
+  total: number;
+  created: number;
+  updated: number;
+  failed: number;
+  errors: ImportRowErrorDTO[];
+}
+
+// §14.12 — resultado de uma tarefa: PDF (`mediaFileId`), resumo de IA ou estatísticas da importação.
 export interface TaskResultDTO {
   mediaFileId?: string;
   summary?: string;
-  stats?: Record<string, number>;
+  stats?: ImportStatsDTO;
 }
 
 export interface TaskErrorDTO {
@@ -47,8 +62,9 @@ export interface TaskDTO {
 }
 
 // §16.3 — payloads dos eventos de socket.
+// Sem `productId` quando vários produtos mudaram de uma vez (importação CSV, §20.2).
 export interface ProductChangedPayload {
-  productId: string;
+  productId?: string;
   action: 'created' | 'updated' | 'deleted';
 }
 

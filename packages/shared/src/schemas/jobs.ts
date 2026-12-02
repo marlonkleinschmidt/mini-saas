@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { INVITABLE_ROLES } from '../constants/roles.js';
 
 import { emailSchema, objectIdSchema } from './common.js';
+import { catalogSummarySchema, productsPdfReportSchema } from './tasks.js';
 
 // §10.4 / §15.3 — payloads dos jobs, validados de novo no worker pelo `createProcessor`.
 // `idempotencyKey` compõe o `jobId` do BullMQ, que não aceita ":" em ids customizados.
@@ -75,6 +76,22 @@ export const chatReplyJobSchema = baseJobDataSchema.extend({
   assistantMessageId: objectIdSchema,
 });
 
+// §15.3 — jobs de tarefas (`background_tasks`): sempre de um usuário de um tenant, `jobId = taskId`.
+const taskJobSchema = baseJobDataSchema.extend({
+  tenantId: objectIdSchema,
+  userId: objectIdSchema,
+  taskId: objectIdSchema,
+});
+
+// `report.products-pdf` (§20.1).
+export const productsPdfJobSchema = taskJobSchema.extend({ filters: productsPdfReportSchema });
+
+// `import.products-csv` (§20.2): o CSV já está em media (`kind: 'import'`).
+export const productsCsvImportJobSchema = taskJobSchema.extend({ mediaFileId: objectIdSchema });
+
+// `ai.catalog-summary` (§17.5).
+export const catalogSummaryJobSchema = taskJobSchema.extend(catalogSummarySchema.shape);
+
 // §15.3 — jobs de manutenção (`tokens.cleanup` etc.): agendados pelo scheduler, sempre de plataforma.
 export const maintenanceJobSchema = baseJobDataSchema.extend({ platform: z.literal(true) });
 
@@ -86,3 +103,6 @@ export type EmailVariables<T extends EmailJobData['template']> = Extract<
 >['variables'];
 export type MaintenanceJobData = z.infer<typeof maintenanceJobSchema>;
 export type ChatReplyJobData = z.infer<typeof chatReplyJobSchema>;
+export type ProductsPdfJobData = z.infer<typeof productsPdfJobSchema>;
+export type ProductsCsvImportJobData = z.infer<typeof productsCsvImportJobSchema>;
+export type CatalogSummaryJobData = z.infer<typeof catalogSummaryJobSchema>;

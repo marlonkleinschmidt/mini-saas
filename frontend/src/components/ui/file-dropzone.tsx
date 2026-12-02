@@ -6,7 +6,10 @@ import { cn } from '../../lib/cn';
 import { Button } from './button';
 
 export interface FileDropzoneProps {
-  /** Tipos MIME aceitos (ex.: `['image/png', 'image/jpeg', 'image/webp']`). */
+  /**
+   * Tipos MIME (ex.: `'image/png'`) ou extensões (ex.: `'.csv'`) aceitos. Extensão serve para tipos
+   * que o navegador nem sempre informa (CSV no Windows chega sem MIME ou como Excel).
+   */
   accept: string[];
   maxSizeBytes: number;
   onFileAccepted: (file: File) => void;
@@ -16,6 +19,13 @@ export interface FileDropzoneProps {
   error?: string;
   disabled?: boolean;
   className?: string;
+}
+
+function isAccepted(file: File, accept: string[]): boolean {
+  const name = file.name.toLowerCase();
+  return accept.some((rule) =>
+    rule.startsWith('.') ? name.endsWith(rule.toLowerCase()) : rule === file.type,
+  );
 }
 
 function formatSize(bytes: number): string {
@@ -45,7 +55,7 @@ export function FileDropzone({
 
   function handleFile(file: File | undefined) {
     if (!file) return;
-    if (!accept.includes(file.type)) {
+    if (!isAccepted(file, accept)) {
       setLocalError('Tipo de arquivo não suportado.');
       return;
     }

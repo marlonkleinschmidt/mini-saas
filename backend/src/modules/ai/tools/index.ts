@@ -17,7 +17,7 @@ const DETAILS_DESCRIPTION_LENGTH = 2000;
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
 /** "R$ 1.234,56" (espaço comum no lugar do espaço inseparável do Intl). */
-const formatPrice = (cents: number): string => brl.format(cents / 100).replace(/\s/g, ' ');
+export const formatPrice = (cents: number): string => brl.format(cents / 100).replace(/\s/g, ' ');
 const formatOptionalPrice = (cents: number | null): string | null =>
   cents === null ? null : formatPrice(cents);
 
@@ -75,6 +75,42 @@ function searchItem(product: ProductDocument) {
 
 const averagePrice = (stats: Pick<CategoryStats, 'active' | 'activeSumPriceCents'>) =>
   stats.active > 0 ? formatPrice(Math.round(stats.activeSumPriceCents / stats.active)) : null;
+
+/**
+ * §17.2 `get_catalog_stats` (também a base do resumo do catálogo, §17.5): totais e preços dos
+ * produtos ativos, no geral e por categoria, com preços já formatados.
+ */
+export async function catalogStats(category?: string) {
+  const rows = await productsService.categoryStats(category);
+  const totals = rows.reduce(
+    (acc, row) => ({
+      total: acc.total + row.total,
+      active: acc.active + row.active,
+      activeSumPriceCents: acc.activeSumPriceCents + row.activeSumPriceCents,
+    }),
+    { total: 0, active: 0, activeSumPriceCents: 0 },
+  );
+  const prices = (pick: (row: CategoryStats) => number | null) =>
+    rows.map(pick).filter((value): value is number => value !== null);
+  const minPrices = prices((row) => row.activeMinPriceCents);
+  const maxPrices = prices((row) => row.activeMaxPriceCents);
+  return {
+    totalProducts: totals.total,
+    activeProducts: totals.active,
+    archivedProducts: totals.total - totals.active,
+    avgPrice: averagePrice(totals),
+    minPrice: minPrices.length ? formatPrice(Math.min(...minPrices)) : null,
+    maxPrice: maxPrices.length ? formatPrice(Math.max(...maxPrices)) : null,
+    byCategory: rows.map((row) => ({
+      name: row.name,
+      activeProducts: row.active,
+      archivedProducts: row.archived,
+      avgPrice: averagePrice(row),
+      minPrice: formatOptionalPrice(row.activeMinPriceCents),
+      maxPrice: formatOptionalPrice(row.activeMaxPriceCents),
+    })),
+  };
+}
 
 export function createCatalogTools(activity: ToolActivity) {
   const searchProducts = catalogTool(activity, {
@@ -150,39 +186,8 @@ export function createCatalogTools(activity: ToolActivity) {
       'máximo dos ativos), no geral e por categoria.',
     schema: statsSchema,
     run: async ({ category }) => {
-      const rows = await productsService.categoryStats(category);
-      const totals = rows.reduce(
-        (acc, row) => ({
-          total: acc.total + row.total,
-          active: acc.active + row.active,
-          activeSumPriceCents: acc.activeSumPriceCents + row.activeSumPriceCents,
-        }),
-        { total: 0, active: 0, activeSumPriceCents: 0 },
-      );
-      const prices = (pick: (row: CategoryStats) => number | null) =>
-        rows.map(pick).filter((value): value is number => value !== null);
-      const minPrices = prices((row) => row.activeMinPriceCents);
-      const maxPrices = prices((row) => row.activeMaxPriceCents);
-      return {
-        result: {
-          totalProducts: totals.total,
-          activeProducts: totals.active,
-          archivedProducts: totals.total - totals.active,
-          avgPrice: averagePrice(totals),
-          minPrice: minPrices.length ? formatPrice(Math.min(...minPrices)) : null,
-          maxPrice: maxPrices.length ? formatPrice(Math.max(...maxPrices)) : null,
-          byCategory: rows.map((row) => ({
-            name: row.name,
-            activeProducts: row.active,
-            archivedProducts: row.archived,
-            avgPrice: averagePrice(row),
-            minPrice: formatOptionalPrice(row.activeMinPriceCents),
-            maxPrice: formatOptionalPrice(row.activeMaxPriceCents),
-          })),
-        },
-        resultCount: rows.length,
-        productIds: [],
-      };
+      const stats = await catalogStats(category);
+      return { result: stats, resultCount: stats.byCategory.length, productIds: [] };
     },
   });
 

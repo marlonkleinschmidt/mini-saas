@@ -67,7 +67,7 @@ export const rateLimits = {
   ),
   resetPassword: createLimiter('reset-password', 15 * MINUTE, 10, clientIp),
   acceptInvitation: createLimiter('accept-invitation', 15 * MINUTE, 10, clientIp),
-  /** Uploads (e, a partir da Sprint 10, disparos de tarefas): 10/min por usuário. */
+  /** Uploads e disparos de tarefas (PDF, resumo por IA, importação): 10/min por usuário. */
   uploads: createLimiter('uploads', MINUTE, 10, (req) => req.auth?.userId ?? clientIp(req)),
   /** Envio de mensagem ao agente (e "tentar novamente"): CHAT_RATE_LIMIT_PER_MINUTE por usuário. */
   chat: createLimiter(

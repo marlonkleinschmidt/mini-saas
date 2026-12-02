@@ -43,6 +43,10 @@ const ProductEditPage = page(
   () => import('../features/products/pages/product-form-page'),
   'ProductEditPage',
 );
+const ProductImportPage = page(
+  () => import('../features/products/pages/product-import-page'),
+  'ProductImportPage',
+);
 const TeamPage = page(() => import('../features/team/pages/team-page'), 'TeamPage');
 const ProfilePage = page(() => import('../features/settings/pages/profile-page'), 'ProfilePage');
 const CompanyPage = page(() => import('../features/settings/pages/company-page'), 'CompanyPage');
@@ -115,6 +119,10 @@ export const router = createBrowserRouter([
                       {
                         element: <RequirePermission permission='products:create' />,
                         children: [{ path: 'novo', element: <ProductCreatePage /> }],
+                      },
+                      {
+                        element: <RequirePermission permission='products:import' />,
+                        children: [{ path: 'importar', element: <ProductImportPage /> }],
                       },
                       { path: ':id', element: <ProductDetailPage /> },
                       {

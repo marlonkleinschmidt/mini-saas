@@ -20,3 +20,6 @@ export const PRODUCT_SORT_OPTIONS = [
 // §18.2 — tipos aceitos no upload; o limite real é o MEDIA_MAX_UPLOAD_MB do backend (padrão 5 MB),
 // que responde 413 se for menor que o daqui.
 export const PRODUCT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+
+// §18.2 — CSV de importação; o limite real é o IMPORT_MAX_UPLOAD_MB do backend (padrão 10 MB).
+export const PRODUCT_IMPORT_MAX_BYTES = 10 * 1024 * 1024;

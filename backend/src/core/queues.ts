@@ -24,7 +24,7 @@ interface QueueSettings {
 
 // Tentativas, backoff e concorrência por fila (§15.2).
 export const queueSettings: Record<QueueName, QueueSettings> = {
-  // `chat.reply` (e `ai.catalog-summary` na Sprint 10); o limiter protege a cota da OpenAI.
+  // `chat.reply` e `ai.catalog-summary`; o limiter protege a cota da OpenAI.
   ai: {
     concurrency: config.WORKER_CONCURRENCY_AI,
     jobOptions: { attempts: 2, backoff: { type: 'exponential', delay: 5_000 } },
@@ -33,6 +33,15 @@ export const queueSettings: Record<QueueName, QueueSettings> = {
   email: {
     concurrency: 5,
     jobOptions: { attempts: 5, backoff: { type: 'exponential', delay: 30_000 } },
+  },
+  // `report.products-pdf` (CPU-bound) e `import.products-csv` (stream + lotes de 500).
+  reports: {
+    concurrency: 2,
+    jobOptions: { attempts: 3, backoff: { type: 'exponential', delay: 10_000 } },
+  },
+  imports: {
+    concurrency: 2,
+    jobOptions: { attempts: 3, backoff: { type: 'exponential', delay: 10_000 } },
   },
   // Jobs agendados de plataforma (§15.4), um por vez.
   maintenance: {

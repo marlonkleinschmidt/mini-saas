@@ -33,6 +33,10 @@ export interface ProcessorHelpers {
   reportProgress: (progress: number) => Promise<void>;
   /** Abortado quando o BullMQ cancela o job (ex.: shutdown forçado); repassado a chamadas longas. */
   signal: AbortSignal | undefined;
+  /** Resultado parcial salvo por uma tentativa anterior desta tarefa (`null` sem task ou sem resultado). */
+  previousResult: TaskResult | null;
+  /** Grava um resultado parcial na task (no-op em job sem task). */
+  saveResult: (result: TaskResult) => Promise<void>;
 }
 
 /** O handler pode devolver o resultado da task (`result` da §12.11). */
@@ -141,6 +145,10 @@ export function createProcessor<TSchema extends z.ZodType<BaseJobData>>(
         result = await handler(data, job, {
           reportProgress: createProgressReporter(job, task),
           signal,
+          previousResult: task?.result ?? null,
+          saveResult: async (partial) => {
+            if (task) await tasksService.saveResult(task, partial);
+          },
         });
       } catch (err) {
         if (task && isFinalAttempt(job, err)) {

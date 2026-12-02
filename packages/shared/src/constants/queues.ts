@@ -1,10 +1,12 @@
-// §15.2 — nomes das filas BullMQ (kebab-case) e dos jobs. As filas `reports` e `imports` entram
-// com a Sprint 10.
-export const QUEUE_NAMES = ['ai', 'email', 'maintenance'] as const;
+// §15.2 — nomes das filas BullMQ (kebab-case) e dos jobs.
+export const QUEUE_NAMES = ['ai', 'email', 'reports', 'imports', 'maintenance'] as const;
 export type QueueName = (typeof QUEUE_NAMES)[number];
 
 export const JOB_NAMES = {
   chatReply: 'chat.reply',
+  aiCatalogSummary: 'ai.catalog-summary',
+  reportProductsPdf: 'report.products-pdf',
+  importProductsCsv: 'import.products-csv',
   emailSend: 'email.send',
   tokensCleanup: 'tokens.cleanup',
   mediaOrphansCleanup: 'media.orphans-cleanup',

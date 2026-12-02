@@ -1,6 +1,7 @@
 // §14.9 / §18 — media: upload validado por magic bytes, metadados, URLs assinadas e vínculo com
 // produtos. Toda query passa pelo plugin de tenant (arquivo de outra empresa → 404). A URL assinada
 // vale apenas para o usuário e o tenant que a geraram, até `exp` (§18.3).
+import { open, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 import {
@@ -42,6 +43,8 @@ import type { AuthContext } from '../../core/middlewares/authenticate.js';
 export interface UploadedFile {
   path: string;
   originalname: string;
+  /** MIME declarado pelo cliente (só conferido em CSV, que não tem magic bytes). */
+  mimetype: string;
   size: number;
 }
 
@@ -68,6 +71,30 @@ const unsupportedType = () =>
     'UNSUPPORTED_FILE_TYPE',
     'Tipo de arquivo não suportado. Use JPEG, PNG ou WebP.',
   );
+
+// §18.2 — MIME declarado aceito para CSV e trecho inicial conferido como texto UTF-8.
+const CSV_DECLARED_TYPES: readonly string[] = ['text/csv', 'application/vnd.ms-excel'];
+const CSV_SNIFF_BYTES = 64 * 1024;
+
+const invalidCsv = (message: string) => new AppError(415, 'UNSUPPORTED_FILE_TYPE', message);
+
+/** UTF-8 válido e sem bytes nulos nos primeiros 64 KB (um caractere cortado no fim é tolerado). */
+async function looksLikeUtf8Text(filePath: string): Promise<boolean> {
+  const handle = await open(filePath, 'r');
+  try {
+    const buffer = Buffer.alloc(CSV_SNIFF_BYTES);
+    const { bytesRead } = await handle.read(buffer, 0, CSV_SNIFF_BYTES, 0);
+    const head = buffer.subarray(0, bytesRead);
+    if (head.includes(0)) return false;
+    new TextDecoder('utf-8', { fatal: true }).decode(head, { stream: true });
+    return true;
+  } catch (err) {
+    if (err instanceof TypeError) return false;
+    throw err;
+  } finally {
+    await handle.close();
+  }
+}
 
 const invalidLink = () => new ForbiddenError('Este link expirou ou é inválido.');
 
@@ -154,27 +181,97 @@ export class MediaService {
     const detected = await fileTypeFromFile(file.path);
     if (!detected || !PRODUCT_IMAGE_TYPES.includes(detected.mime)) throw unsupportedType();
 
-    const sha256 = await sha256File(file.path);
-    const storageKey = createStorageKey(tenantId, detected.ext);
-    await moveIntoStorage(file.path, storageKey);
-    try {
-      const media = await MediaFileModel.create({
-        ownerId: auth.userId,
-        storageKey,
-        originalName: sanitizeFileName(file.originalname),
-        mimeType: detected.mime,
-        sizeBytes: file.size,
-        sha256,
-        kind: input.kind,
-        visibility: 'tenant',
-        // Fica órfão até ser vinculado a um produto (upload abandonado é limpo pelo job).
-        status: 'orphan',
-      });
-      return toMediaDTO(media);
-    } catch (err) {
-      await removeFile(resolveStorageKey(storageKey));
-      throw err;
+    const media = await this.persist(file.path, {
+      tenantId,
+      ownerId: auth.userId,
+      extension: detected.ext,
+      originalName: sanitizeFileName(file.originalname),
+      mimeType: detected.mime,
+      sizeBytes: file.size,
+      kind: input.kind,
+      visibility: 'tenant',
+      // Fica órfão até ser vinculado a um produto (upload abandonado é limpo pelo job).
+      status: 'orphan',
+    });
+    return toMediaDTO(media);
+  }
+
+  /**
+   * §18.2 — CSV de importação (sem magic bytes): extensão `.csv`, MIME declarado, UTF-8 válido nos
+   * primeiros 64 KB e sem bytes nulos. Privado de quem enviou e `orphan` desde o início: o arquivo só
+   * serve ao job de importação e é apagado pela limpeza de órfãos depois de 24 h.
+   */
+  async storeImport(
+    auth: AuthContext,
+    file: UploadedFile | undefined,
+  ): Promise<{ id: string; originalName: string; sha256: string }> {
+    if (!file) throw new ValidationError([{ field: 'file', message: 'Selecione um arquivo CSV.' }]);
+    const tenantId = auth.tenantId;
+    if (!tenantId) throw new ForbiddenError();
+
+    const originalName = sanitizeFileName(file.originalname);
+    if (
+      path.extname(originalName).toLowerCase() !== '.csv' ||
+      !CSV_DECLARED_TYPES.includes(file.mimetype)
+    ) {
+      throw invalidCsv('Tipo de arquivo não suportado. Envie um arquivo .csv.');
     }
+    if (!(await looksLikeUtf8Text(file.path))) {
+      throw invalidCsv('O arquivo precisa ser um CSV de texto em UTF-8.');
+    }
+
+    const media = await this.persist(file.path, {
+      tenantId,
+      ownerId: auth.userId,
+      extension: 'csv',
+      originalName,
+      mimeType: 'text/csv',
+      sizeBytes: file.size,
+      kind: 'import',
+      visibility: 'private',
+      status: 'orphan',
+    });
+    return { id: media._id.toString(), originalName, sha256: media.sha256 };
+  }
+
+  /**
+   * §20.1 — relatório gerado no worker (contexto do job): privado do solicitante e `active` (não é
+   * apagado pela limpeza de órfãos).
+   */
+  async storeReport(tmpPath: string, originalName: string): Promise<Types.ObjectId> {
+    const { tenantId, userId } = sessionScope();
+    const { size } = await stat(tmpPath);
+    const media = await this.persist(tmpPath, {
+      tenantId,
+      ownerId: userId,
+      extension: 'pdf',
+      originalName: sanitizeFileName(originalName),
+      mimeType: 'application/pdf',
+      sizeBytes: size,
+      kind: 'report',
+      visibility: 'private',
+      status: 'active',
+    });
+    return media._id;
+  }
+
+  /** Arquivo de importação do job (tenant do contexto); `null` se não existe mais. */
+  async findImportFile(id: string): Promise<string | null> {
+    const media = await MediaFileModel.findOne({
+      _id: id,
+      kind: 'import',
+      status: mongoose.trusted({ $in: READ_STATUSES }),
+    });
+    return media ? resolveStorageKey(media.storageKey) : null;
+  }
+
+  /** O arquivo ainda está disponível (tenant do contexto)? */
+  async isAvailable(id: string): Promise<boolean> {
+    const media = await MediaFileModel.exists({
+      _id: id,
+      status: mongoose.trusted({ $in: READ_STATUSES }),
+    });
+    return media !== null;
   }
 
   async getById(auth: AuthContext, id: string): Promise<MediaDTO> {
@@ -297,6 +394,30 @@ export class MediaService {
       { $set: { status: 'orphan' } },
       { session },
     );
+  }
+
+  /** sha256 → move atômico para o destino final → registro; sem registro, o arquivo é removido. */
+  private async persist(
+    tmpPath: string,
+    file: Omit<
+      MediaFile,
+      'tenantId' | 'ownerId' | 'storageKey' | 'sha256' | 'refs' | 'createdAt' | 'updatedAt'
+    > & {
+      tenantId: string;
+      ownerId: string;
+      extension: string;
+    },
+  ): Promise<MediaFileDocument> {
+    const { extension, ...fields } = file;
+    const sha256 = await sha256File(tmpPath);
+    const storageKey = createStorageKey(file.tenantId, extension);
+    await moveIntoStorage(tmpPath, storageKey);
+    try {
+      return await MediaFileModel.create({ ...fields, storageKey, sha256 });
+    } catch (err) {
+      await removeFile(resolveStorageKey(storageKey));
+      throw err;
+    }
   }
 
   private async findReadable(auth: AuthContext, id: string): Promise<MediaFileDocument> {

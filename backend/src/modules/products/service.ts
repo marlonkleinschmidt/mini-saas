@@ -4,7 +4,9 @@
 import { PRODUCT_SORT_FIELDS } from '@mini-saas/shared';
 import mongoose, { type FilterQuery, type Types } from 'mongoose';
 
-import { ConflictError, NotFoundError } from '../../base/errors/index.js';
+import { getContext } from '../../base/context/tenant-context.js';
+import { ConflictError, NotFoundError, TenantContextError } from '../../base/errors/index.js';
+import { tenantBulkUpsert, type TenantBulkOperation } from '../../base/mongoose/tenant-bulk.js';
 import { inTransaction } from '../../base/mongoose/transaction.js';
 import { buildSort, paginate, type PaginateOptions } from '../../base/pagination/index.js';
 import { escapeRegex } from '../../base/utils/regex.js';
@@ -30,6 +32,7 @@ import type {
   ProductInput,
   ProductListQuery,
   ProductUpdateInput,
+  ProductsPdfReportInput,
 } from '@mini-saas/shared';
 
 /** Termos menores não passam pelo índice de texto: viram prefixo do nome (§14.8). */
@@ -151,6 +154,19 @@ export interface CategoryStats {
   activeSumPriceCents: number;
 }
 
+/** Linha do relatório PDF/CSV (§20.1). */
+export type ReportProduct = Pick<
+  Product,
+  'name' | 'category' | 'categoryNormalized' | 'sku' | 'priceCents' | 'stock' | 'status'
+>;
+
+/** Resultado de um lote da importação CSV; `failures` usa o índice da linha no lote. */
+export interface ImportBatchResult {
+  created: number;
+  updated: number;
+  failures: { index: number; message: string }[];
+}
+
 const sameId = (a: Types.ObjectId | null, b: Types.ObjectId | null): boolean =>
   a === null || b === null ? a === b : a.equals(b);
 
@@ -234,6 +250,23 @@ export class ProductsService {
     return rows.sort((a, b) => categoryCollator.compare(a.name, b.name));
   }
 
+  /** §17.5 — amostra aleatória de produtos ativos (resumo do catálogo por IA). */
+  sampleActive(
+    size: number,
+    category?: string,
+  ): Promise<Pick<Product, 'name' | 'category' | 'priceCents'>[]> {
+    return ProductModel.aggregate([
+      {
+        $match: {
+          status: 'active',
+          ...(category && { categoryNormalized: normalizeCategory(category) }),
+        },
+      },
+      { $sample: { size } },
+      { $project: { _id: 0, name: 1, category: 1, priceCents: 1 } },
+    ]);
+  }
+
   /** Cards dos produtos citados pelo agente (§14.10), por id; produtos excluídos não aparecem. */
   async summaries(ids: readonly string[]): Promise<Map<string, ProductSummaryDTO>> {
     if (ids.length === 0) return new Map();
@@ -250,6 +283,73 @@ export class ProductsService {
         },
       ]),
     );
+  }
+
+  /**
+   * §20.1 — produtos do relatório (mesmos filtros da listagem), por categoria e nome, em cursor: o
+   * worker nunca carrega o catálogo inteiro em memória.
+   */
+  reportCursor(filters: ProductsPdfReportInput) {
+    const { filter, textSearch } = listFilter({ page: 1, pageSize: 1, ...filters });
+    const query = ProductModel.find(filter)
+      .sort({ categoryNormalized: 1, name: 1, _id: 1 })
+      .select('name category categoryNormalized sku priceCents stock status')
+      .lean<ReportProduct[]>();
+    // O $text não aceita collation (a ordenação por nome fica binária nesse caso).
+    return (textSearch ? query : query.collation(NAME_COLLATION)).cursor();
+  }
+
+  /**
+   * §20.2 — um lote da importação CSV (até 500 linhas já validadas): upsert por `sku` (reexecução não
+   * duplica) e inserção das linhas sem SKU. O `tenantId` é injetado pelo `tenantBulkUpsert`.
+   */
+  async importBatch(userId: string, rows: readonly ProductInput[]): Promise<ImportBatchResult> {
+    const operations = rows.map((input): TenantBulkOperation => {
+      const fields = {
+        name: input.name,
+        description: input.description,
+        priceCents: input.priceCents,
+        category: input.category,
+        // O bulkWrite não roda o pre('validate') que deriva o campo.
+        categoryNormalized: normalizeCategory(input.category),
+        stock: input.stock ?? null,
+        status: input.status,
+        imageUrl: input.imageUrl ?? null,
+        updatedBy: userId,
+      };
+      if (!input.sku) {
+        return { insertOne: { document: { ...fields, sku: null, createdBy: userId } } };
+      }
+      return {
+        updateOne: {
+          filter: { sku: input.sku },
+          update: {
+            $set: { ...fields, sku: input.sku },
+            $setOnInsert: { createdBy: userId, currency: 'BRL', imageFileId: null },
+          },
+          upsert: true,
+        },
+      };
+    });
+    const result = await tenantBulkUpsert(ProductModel, operations);
+    return {
+      created: result.inserted + result.upserted,
+      updated: result.matched,
+      failures: result.writeErrors.map(({ index, code }) => ({
+        index,
+        message:
+          code === 11000
+            ? 'Já existe um produto com este SKU.'
+            : 'Não foi possível salvar o produto.',
+      })),
+    };
+  }
+
+  /** Avisa as telas abertas da empresa que vários produtos mudaram (fim da importação). */
+  notifyBulkChange(): void {
+    const tenantId = getContext()?.tenantId;
+    if (!tenantId) throw new TenantContextError('aviso de produtos sem tenant');
+    productEvents.emit('product.changed', { tenantId, action: 'updated' });
   }
 
   async create(auth: AuthContext, input: ProductInput): Promise<ProductDTO> {

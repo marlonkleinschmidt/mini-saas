@@ -36,7 +36,12 @@ export function toTaskDTO(task: BackgroundTaskDocument): TaskDTO {
     ? {
         ...(task.result.mediaFileId && { mediaFileId: task.result.mediaFileId.toString() }),
         ...(task.result.summary !== undefined && { summary: task.result.summary }),
-        ...(task.result.stats && { stats: { ...task.result.stats } }),
+        ...(task.result.stats && {
+          stats: {
+            ...task.result.stats,
+            errors: task.result.stats.errors.map(({ line, message }) => ({ line, message })),
+          },
+        }),
       }
     : null;
   return {
@@ -73,6 +78,11 @@ export interface StartTaskOptions<TPayload extends object> {
   jobName: string;
   /** Entrada normalizada (filtros, fileId): persistida na task e usada na idempotência. */
   input: Record<string, unknown>;
+  /**
+   * O que identifica o "mesmo disparo" quando difere de `input` (ex.: o sha256 do CSV, já que cada
+   * envio do arquivo gera um `fileId` novo).
+   */
+  idempotencyInput?: Record<string, unknown>;
   /** Campos do payload além de `BaseJobData`. */
   payload: TPayload;
 }
@@ -118,7 +128,9 @@ class TasksService {
     if (!auth.tenantId || !ctx) throw new TenantContextError('disparo de tarefa sem tenant');
     const window = Math.floor(Date.now() / IDEMPOTENCY_WINDOW_MS);
     const idempotencyKey = createHash('sha256')
-      .update(`${auth.userId}:${options.type}:${stableJson(options.input)}:${window}`)
+      .update(
+        `${auth.userId}:${options.type}:${stableJson(options.idempotencyInput ?? options.input)}:${window}`,
+      )
       .digest('hex');
 
     const existing = await BackgroundTaskModel.findOne({ idempotencyKey });
@@ -180,6 +192,15 @@ class TasksService {
     task.error = null;
     await task.save();
     await this.publish(task);
+  }
+
+  /**
+   * Resultado parcial gravado antes da conclusão (ex.: o PDF já salvo em media): uma nova tentativa
+   * depois de uma queda reaproveita o que já foi feito (§15.3).
+   */
+  async saveResult(task: BackgroundTaskDocument, result: TaskResult): Promise<void> {
+    task.result = result;
+    await task.save();
   }
 
   async setProgress(task: BackgroundTaskDocument, progress: number): Promise<void> {
