@@ -9,7 +9,6 @@ import { ConflictError, NotFoundError, TenantContextError } from '../../base/err
 import { tenantBulkUpsert, type TenantBulkOperation } from '../../base/mongoose/tenant-bulk.js';
 import { inTransaction } from '../../base/mongoose/transaction.js';
 import { buildSort, paginate, type PaginateOptions } from '../../base/pagination/index.js';
-import { escapeRegex } from '../../base/utils/regex.js';
 import { mediaService } from '../media/service.js';
 import { UserModel } from '../users/model.js';
 
@@ -80,10 +79,14 @@ export function toProductDTO(product: ProductDocument, creators: CreatorNames): 
   };
 }
 
-function listFilter(query: ProductListQuery): {
+interface ListFilter {
   filter: FilterQuery<Product>;
   textSearch: boolean;
-} {
+  /** Prefixo do nome comparado com a collation pt do índice de nome. */
+  namePrefix: boolean;
+}
+
+function listFilter(query: ProductListQuery): ListFilter {
   const filter: FilterQuery<Product> = {
     ...(query.status && { status: query.status }),
     ...(query.category && { categoryNormalized: normalizeCategory(query.category) }),
@@ -95,25 +98,29 @@ function listFilter(query: ProductListQuery): {
       ...(query.maxPriceCents !== undefined && { $lte: query.maxPriceCents }),
     });
   }
-  if (!query.q) return { filter, textSearch: false };
+  if (!query.q) return { filter, textSearch: false, namePrefix: false };
   if (query.q.length < MIN_TEXT_SEARCH_LENGTH) {
-    filter.name = mongoose.trusted({ $regex: `^${escapeRegex(query.q)}`, $options: 'i' });
-    return { filter, textSearch: false };
+    // Intervalo [q, q + U+FFFF) na collation pt (sem diferenciar maiúsculas nem acentos no prefixo):
+    // usa os limites do índice `{ tenantId, name, _id }`, o que uma regex `^q` com `i` não faz.
+    filter.name = mongoose.trusted({ $gte: query.q, $lt: `${query.q}\uffff` });
+    return { filter, textSearch: false, namePrefix: true };
   }
   // Índice de texto composto: o plugin de tenant fornece a igualdade em tenantId que ele exige.
   filter.$text = mongoose.trusted({ $search: query.q });
-  return { filter, textSearch: true };
+  return { filter, textSearch: true, namePrefix: false };
 }
 
 function listSort(
   query: ProductListQuery,
-  textSearch: boolean,
+  { textSearch, namePrefix }: ListFilter,
 ): Omit<PaginateOptions, 'page' | 'pageSize'> {
   // Com `q` e sem `sort`, ordena por relevância.
   if (textSearch && !query.sort) return { sort: { score: { $meta: 'textScore' }, _id: 1 } };
   const sort = buildSort(query.sort, PRODUCT_SORT_FIELDS, '-createdAt');
   // A ordenação por nome usa o índice com collation pt (o $text não aceita collation).
-  return 'name' in sort && !textSearch ? { sort, collation: NAME_COLLATION } : { sort };
+  return ('name' in sort && !textSearch) || namePrefix
+    ? { sort, collation: NAME_COLLATION }
+    : { sort };
 }
 
 const emitChanged = (product: ProductDocument, action: ProductChangeAction): void => {
@@ -172,11 +179,11 @@ const sameId = (a: Types.ObjectId | null, b: Types.ObjectId | null): boolean =>
 
 export class ProductsService {
   async list(query: ProductListQuery): Promise<Paginated<ProductDTO>> {
-    const { filter, textSearch } = listFilter(query);
-    const result = await paginate(ProductModel, filter, {
+    const list = listFilter(query);
+    const result = await paginate(ProductModel, list.filter, {
       page: query.page,
       pageSize: query.pageSize,
-      ...listSort(query, textSearch),
+      ...listSort(query, list),
     });
     return { data: await this.toDTOs(result.data), meta: result.meta };
   }
@@ -212,12 +219,12 @@ export class ProductsService {
       ...(search.maxPriceCents !== undefined && { maxPriceCents: search.maxPriceCents }),
       ...(search.sort && CATALOG_SORT[search.sort] && { sort: CATALOG_SORT[search.sort] }),
     };
-    const { filter, textSearch } = listFilter(query);
-    if (search.inStockOnly) filter.stock = mongoose.trusted({ $ne: 0 });
-    const result = await paginate(ProductModel, filter, {
+    const list = listFilter(query);
+    if (search.inStockOnly) list.filter.stock = mongoose.trusted({ $ne: 0 });
+    const result = await paginate(ProductModel, list.filter, {
       page: 1,
       pageSize: search.limit,
-      ...listSort(query, textSearch),
+      ...listSort(query, list),
     });
     return { total: result.meta.total, items: result.data };
   }

@@ -110,7 +110,9 @@ Respostas 429 com mensagem em pt-BR e header `Retry-After`.
   Mongoose.
 - Ids validados antes do service; id inexistente ou de outra empresa → `404`.
 - Respostas e logs nunca contêm `passwordHash`, `tokenVersion`, hashes de token, cookies ou o
-  header `Authorization` (`select: false`, `toJSON` e `redact` do pino).
+  header `Authorization` (`select: false`, `toJSON` e `redact` do pino). O log de acesso mascara o
+  token do convite no path e a assinatura `sig` das URLs de media; o Bull Board mascara o token
+  dos links nos jobs de email (o superadmin não consegue usar o link de redefinição de ninguém).
 - Mensagens de autenticação genéricas ("Email ou senha inválidos"); recuperação de senha responde
   sempre igual.
 - Host check (`ALLOWED_HOSTS`), CORS restrito (`CORS_ORIGINS`), helmet com CSP e Socket.IO com as

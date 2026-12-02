@@ -155,7 +155,12 @@ export function MessageList({
         <Button
           variant='secondary'
           size='sm'
-          onClick={() => scrollToBottom('smooth')}
+          onClick={() =>
+            // O CSS de prefers-reduced-motion não alcança a rolagem feita por JS.
+            scrollToBottom(
+              window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+            )
+          }
           className='absolute bottom-4 left-1/2 -translate-x-1/2 bg-night-900/90 shadow-float'
         >
           <ArrowDown className='size-4' />

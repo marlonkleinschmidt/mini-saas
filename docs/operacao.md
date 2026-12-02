@@ -33,7 +33,9 @@ docker compose exec api npm run seed -- --reset  # ambiente de demonstração
   desenvolvimento.
 - Cada linha traz `requestId`, `tenantId` e `userId` do contexto (também nos jobs do worker). O
   `requestId` volta para o cliente no corpo dos erros: use-o para achar a requisição no log.
-- Nunca aparecem senhas, tokens, cookies, `Authorization` ou chaves de API (`redact`); conteúdo
+- Nunca aparecem senhas, tokens, cookies, `Authorization` ou chaves de API (`redact`); a URL do
+  log de acesso sai com o token do convite (`/api/auth/invitations/[redacted]`) e a assinatura de
+  media (`sig=[redacted]`) mascarados; conteúdo
   de mensagens do chat não é logado em nível `info` (só tamanho e ids).
 - Healthchecks (`/api/health*`) não geram log de acesso.
 
@@ -41,7 +43,8 @@ docker compose exec api npm run seed -- --reset  # ambiente de demonstração
 
 `/admin/queues`, só para superadmin. Mostra as filas `ai`, `email`, `reports`, `imports` e
 `maintenance` com jobs aguardando, em execução, agendados, concluídos e com falha; permite
-reprocessar ou remover jobs. Também abre pelo botão "Abrir monitor de filas" em `/plataforma`.
+reprocessar ou remover jobs. Nos jobs de email, o token dos links de convite e de redefinição de
+senha aparece como `token=[redacted]`. Também abre pelo botão "Abrir monitor de filas" em `/plataforma`.
 
 ## Plataforma (`/plataforma`)
 

@@ -105,6 +105,6 @@ const messageSchema = createTenantSchema<ChatMessage>(
 messageSchema.index({ tenantId: 1, conversationId: 1, createdAt: 1 });
 messageSchema.index({ tenantId: 1, userId: 1, createdAt: -1 });
 // Recuperação de respostas presas (`chat.stuck-recovery`).
-messageSchema.index({ tenantId: 1, status: 1, updatedAt: 1 });
+messageSchema.index({ status: 1, updatedAt: 1 });
 
 export const ChatMessageModel = model<ChatMessage>('ChatMessage', messageSchema);

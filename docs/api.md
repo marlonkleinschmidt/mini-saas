@@ -169,7 +169,7 @@ outra empresa → `404`.
   inexistente, de outra empresa ou que não seja imagem de produto → `400` no campo `imageFileId`.
 - Busca `q`: com 3 ou mais caracteres usa o índice de texto (nome, categoria e descrição, com
   radicais do português) e, sem `sort`, ordena por relevância; com 1–2 caracteres busca nomes que
-  começam pelo termo. `category` ignora maiúsculas e acentos. `minPriceCents` > `maxPriceCents` →
+  começam pelo termo, sem diferenciar maiúsculas nem acentos. `category` ignora maiúsculas e acentos. `minPriceCents` > `maxPriceCents` →
   `400`. Sem `sort`, a lista vem do mais recente para o mais antigo.
 - `categories` agrupa por categoria (sem diferenciar maiúsculas/acentos), em ordem alfabética.
 

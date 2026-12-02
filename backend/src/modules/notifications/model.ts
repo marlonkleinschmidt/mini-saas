@@ -34,8 +34,8 @@ const notificationSchema = createTenantSchema<Notification>(
   { collection: 'notifications' },
 );
 
-notificationSchema.index({ tenantId: 1, userId: 1, readAt: 1, createdAt: -1 });
-notificationSchema.index({ tenantId: 1, userId: 1, createdAt: -1 });
+notificationSchema.index({ tenantId: 1, userId: 1, readAt: 1, createdAt: -1, _id: -1 });
+notificationSchema.index({ tenantId: 1, userId: 1, createdAt: -1, _id: -1 });
 notificationSchema.index({ createdAt: 1 }, { expireAfterSeconds: 15_552_000 });
 
 export const NotificationModel = model<Notification>('Notification', notificationSchema);

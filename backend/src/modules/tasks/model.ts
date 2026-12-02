@@ -81,7 +81,8 @@ const taskSchema = createTenantSchema<BackgroundTask>(
 );
 
 taskSchema.index({ tenantId: 1, idempotencyKey: 1 }, { unique: true });
-taskSchema.index({ tenantId: 1, userId: 1, createdAt: -1 });
-taskSchema.index({ tenantId: 1, status: 1, updatedAt: 1 });
+taskSchema.index({ tenantId: 1, userId: 1, createdAt: -1, _id: -1 });
+// tasks.prune (todos os tenants).
+taskSchema.index({ status: 1, finishedAt: 1 });
 
 export const BackgroundTaskModel = model<BackgroundTask>('BackgroundTask', taskSchema);

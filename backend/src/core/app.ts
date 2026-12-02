@@ -19,6 +19,28 @@ import { notFound } from './middlewares/not-found.js';
 import { requestContext } from './middlewares/request-context.js';
 import { registerRoutes } from './routes.js';
 
+interface SerializedRequest {
+  id: unknown;
+  method: string;
+  url?: string;
+  headers: Record<string, unknown>;
+  remoteAddress?: string;
+  remotePort?: number;
+}
+
+const INVITATION_TOKEN_PATH = /^(\/api\/auth\/invitations\/)(?!accept(?:[/?]|$))[^/?]+/;
+const SECRET_QUERY_PARAMS = /([?&](?:sig|token)=)[^&]*/g;
+
+/**
+ * Tira segredos da URL antes do log: o token do convite (path de `GET /api/auth/invitations/:token`)
+ * e a assinatura de URLs de media (`sig`).
+ */
+function redactUrl(url: string | undefined): string | undefined {
+  return url
+    ?.replace(INVITATION_TOKEN_PATH, '$1[redacted]')
+    .replace(SECRET_QUERY_PARAMS, '$1[redacted]');
+}
+
 export function createApp(): Express {
   const app = express();
 
@@ -40,6 +62,17 @@ export function createApp(): Express {
       },
       // Healthchecks a cada poucos segundos poluiriam o log.
       autoLogging: { ignore: (req) => req.url?.startsWith('/api/health') ?? false },
+      // Sem `query`/`params` (repetem a URL) e com a URL mascarada (§23.4).
+      serializers: {
+        req: (req: SerializedRequest) => ({
+          id: req.id,
+          method: req.method,
+          url: redactUrl(req.url),
+          headers: req.headers,
+          remoteAddress: req.remoteAddress,
+          remotePort: req.remotePort,
+        }),
+      },
     }),
   );
 

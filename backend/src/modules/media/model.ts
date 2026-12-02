@@ -70,7 +70,8 @@ const mediaFileSchema = createTenantSchema<MediaFile>(
 
 mediaFileSchema.index({ tenantId: 1, ownerId: 1, createdAt: -1 });
 mediaFileSchema.index({ tenantId: 1, kind: 1, createdAt: -1 });
-mediaFileSchema.index({ tenantId: 1, status: 1, updatedAt: 1 });
+// media.orphans-cleanup (todos os tenants).
+mediaFileSchema.index({ status: 1, updatedAt: 1 });
 mediaFileSchema.index({ tenantId: 1, 'refs.id': 1 });
 
 export const MediaFileModel = model<MediaFile>('MediaFile', mediaFileSchema);

@@ -78,6 +78,7 @@ productSchema.pre('validate', function () {
 // o Mongo ordenaria em memória (estágio SORT) mesmo usando o índice.
 productSchema.index({ tenantId: 1, createdAt: -1, _id: -1 });
 productSchema.index({ tenantId: 1, status: 1, categoryNormalized: 1, priceCents: 1 });
+productSchema.index({ tenantId: 1, updatedAt: -1, _id: -1 });
 productSchema.index({ tenantId: 1, priceCents: 1, _id: 1 });
 productSchema.index({ tenantId: 1, name: 1, _id: 1 }, { collation: NAME_COLLATION });
 productSchema.index(

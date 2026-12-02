@@ -39,6 +39,6 @@ const conversationSchema = createTenantSchema<Conversation>(
   { collection: 'conversations' },
 );
 
-conversationSchema.index({ tenantId: 1, userId: 1, lastMessageAt: -1 });
+conversationSchema.index({ tenantId: 1, userId: 1, lastMessageAt: -1, _id: -1 });
 
 export const ConversationModel = model<Conversation>('Conversation', conversationSchema);

@@ -72,7 +72,7 @@ deploy.
 | ----------------------- | ----------------------- | ------------- | ------------------------------------------------------------------------------------ |
 | `tokens-cleanup`        | `tokens.cleanup`        | `15 * * * *`  | convites pendentes vencidos → `expired`; apaga refresh tokens revogados há > 7 dias  |
 | `media-orphans-cleanup` | `media.orphans-cleanup` | `30 3 * * *`  | apaga arquivos órfãos há > 24 h (disco + registro) e uploads temporários abandonados |
-| `tasks-prune`           | `tasks.prune`           | `0 4 * * *`   | apaga tarefas finalizadas há > 90 dias                                               |
+| `tasks-prune`           | `tasks.prune`           | `0 4 * * *`   | apaga tarefas finalizadas há > 90 dias; o PDF de relatório delas vira órfão          |
 | `chat-stuck-recovery`   | `chat.stuck-recovery`   | `*/5 * * * *` | respostas do chat paradas há > 5 min sem job vivo na fila `ai` → `failed` + evento   |
 
 ## Monitor (Bull Board)

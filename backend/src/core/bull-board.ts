@@ -43,11 +43,32 @@ const redirectHtmlToLogin: ErrorRequestHandler = (err: unknown, req, res, next) 
   next(err);
 };
 
+const LINK_TOKEN = /([?&]token=)[^&#\s]+/g;
+
+/**
+ * Os emails de convite e de redefinição levam o link com o token de uso único no payload: o
+ * superadmin vê o job, mas não o token (com ele entraria na conta de qualquer usuário).
+ */
+function redactJobData(data: unknown): unknown {
+  if (typeof data === 'string') return data.replace(LINK_TOKEN, '$1[redacted]');
+  if (Array.isArray(data)) return data.map(redactJobData);
+  if (typeof data === 'object' && data !== null) {
+    return Object.fromEntries(
+      Object.entries(data).map(([key, value]) => [key, redactJobData(value)]),
+    );
+  }
+  return data;
+}
+
 export function createBullBoardRouter(): Router {
   const serverAdapter = new ExpressAdapter();
   serverAdapter.setBasePath(BULL_BOARD_PATH);
   createBullBoard({
-    queues: QUEUE_NAMES.map((name) => new BullMQAdapter(getQueue(name))),
+    queues: QUEUE_NAMES.map((name) => {
+      const adapter = new BullMQAdapter(getQueue(name));
+      adapter.setFormatter('data', redactJobData);
+      return adapter;
+    }),
     serverAdapter,
     options: { uiConfig: { boardTitle: 'Mini SaaS — filas' } },
   });

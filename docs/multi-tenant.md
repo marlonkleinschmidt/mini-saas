@@ -8,7 +8,10 @@ query.
 
 - Toda coleção de domínio (`products`, `media_files`, `invitations`, `conversations`,
   `chat_messages`, `notifications`, `background_tasks`) tem `tenantId` obrigatório e imutável,
-  sempre como primeiro campo dos índices compostos.
+  sempre como primeiro campo dos índices compostos de consulta. As exceções são os índices dos
+  jobs de manutenção, que varrem todas as empresas (`{ status, updatedAt }` em `chat_messages` e
+  `media_files`, `{ status, finishedAt }` em `background_tasks`, `{ status, expiresAt }` em
+  `invitations`).
 - Coleções de plataforma, sem tenant obrigatório: `tenants`, `refresh_tokens`,
   `password_reset_tokens`, `checkpoints`/`checkpoint_writes` (LangGraph) e
   `changelog`/`changelog_lock` (migrate-mongo).

@@ -58,7 +58,7 @@ userSchema.pre('validate', function () {
 
 userSchema.index({ email: 1 }, { unique: true });
 userSchema.index({ tenantId: 1, role: 1, status: 1 });
-userSchema.index({ tenantId: 1, createdAt: -1 });
-userSchema.index({ tenantId: 1, name: 1 });
+userSchema.index({ tenantId: 1, createdAt: -1, _id: -1 });
+userSchema.index({ tenantId: 1, name: 1, _id: 1 });
 
 export const UserModel = model<User>('User', userSchema);

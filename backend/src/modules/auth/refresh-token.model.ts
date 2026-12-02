@@ -36,6 +36,8 @@ const refreshTokenSchema = createSchema<RefreshToken>(
 refreshTokenSchema.index({ tokenHash: 1 }, { unique: true });
 refreshTokenSchema.index({ userId: 1, revokedAt: 1 });
 refreshTokenSchema.index({ familyId: 1 });
+// tokens.cleanup.
+refreshTokenSchema.index({ revokedAt: 1 });
 refreshTokenSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 export const RefreshTokenModel = model<RefreshToken>('RefreshToken', refreshTokenSchema);

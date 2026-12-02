@@ -84,6 +84,7 @@ tenantSchema.pre('validate', async function () {
 });
 
 tenantSchema.index({ slug: 1 }, { unique: true });
-tenantSchema.index({ status: 1, createdAt: -1 });
+tenantSchema.index({ status: 1, createdAt: -1, _id: -1 });
+tenantSchema.index({ createdAt: -1, _id: -1 });
 
 export const TenantModel = model<Tenant>('Tenant', tenantSchema);

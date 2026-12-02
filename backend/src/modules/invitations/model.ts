@@ -41,7 +41,9 @@ const invitationSchema = createTenantSchema<Invitation>(
   { collection: 'invitations', hidden: ['tokenHash'] },
 );
 
-invitationSchema.index({ tenantId: 1, status: 1, createdAt: -1 });
+invitationSchema.index({ tenantId: 1, status: 1, createdAt: -1, _id: -1 });
+// tokens.cleanup (todos os tenants).
+invitationSchema.index({ status: 1, expiresAt: 1 });
 // Um único convite pendente por email em cada tenant.
 invitationSchema.index(
   { tenantId: 1, email: 1 },
