@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
-import { Navigate, Outlet, useSearchParams } from 'react-router';
+import { Navigate, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { Skeleton } from '../../../components/ui';
-import { isServerPath, safeNextPath } from '../redirect';
+import { isServerPath, isSigningOut, safeNextPath } from '../redirect';
 
 import { useAuth } from './auth-provider';
 
@@ -10,8 +10,18 @@ import { useAuth } from './auth-provider';
 export function RedirectIfAuthenticated() {
   const { me, isLoading } = useAuth();
   const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  // "Sair" navega para cá antes de limpar a sessão local (ver `useSignOut`).
+  const authenticated = Boolean(me) && !isSigningOut(location.state);
   const next = safeNextPath(searchParams.get('next'));
-  const serverRedirect = Boolean(me) && isServerPath(next);
+  const serverRedirect = authenticated && isServerPath(next);
+
+  // Sessão local já limpa: tira o marcador do histórico (um recarregamento não deve herdá-lo).
+  const signedOut = !me && isSigningOut(location.state);
+  useEffect(() => {
+    if (signedOut) void navigate(location, { replace: true, state: null });
+  }, [signedOut, navigate, location]);
 
   // Página da api (Bull Board): carregamento completo em vez de navegação do SPA.
   useEffect(() => {
@@ -27,6 +37,6 @@ export function RedirectIfAuthenticated() {
       </div>
     );
   }
-  if (me) return <Navigate to={next} replace />;
+  if (authenticated) return <Navigate to={next} replace />;
   return <Outlet />;
 }

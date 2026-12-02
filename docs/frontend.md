@@ -7,28 +7,28 @@ Rotas visíveis em português, código em inglês; toda a interface em pt-BR.
 
 Todas as páginas são carregadas com `React.lazy` (code splitting por rota) dentro de `Suspense` com skeleton do layout.
 
-| Rota                        | Tela                                                                           | Acesso                          | Layout                      |
-| --------------------------- | ------------------------------------------------------------------------------ | ------------------------------- | --------------------------- |
-| `/entrar`                   | Login                                                                          | público (redireciona se logado) | PublicLayout                |
-| `/cadastro`                 | Registro de empresa                                                            | público                         | PublicLayout                |
-| `/esqueci-senha`            | Solicitar recuperação                                                          | público                         | PublicLayout                |
-| `/redefinir-senha?token=`   | Nova senha                                                                     | público                         | PublicLayout                |
-| `/convite?token=`           | Aceitar convite (mostra empresa e papel)                                       | público                         | PublicLayout                |
-| `/`                         | Redireciona para `/produtos` (ou `/plataforma` se superadmin sem tenant)       | autenticado                     | —                           |
-| `/produtos`                 | Dashboard: listagem de produtos                                                | todos os papéis                 | AppLayout                   |
-| `/produtos/novo`            | Formulário de criação                                                          | owner, admin                    | AppLayout                   |
-| `/produtos/:id`             | Detalhe do produto                                                             | todos                           | AppLayout                   |
-| `/produtos/:id/editar`      | Formulário de edição                                                           | owner, admin                    | AppLayout                   |
-| `/produtos/importar`        | Upload de CSV + modelo                                                         | owner, admin                    | AppLayout                   |
-| `/chat`                     | Chat (nova conversa)                                                           | todos                           | AppLayout (modo tela cheia) |
-| `/chat/:conversationId`     | Conversa existente                                                             | dono                            | AppLayout                   |
-| `/notificacoes`             | Central de notificações                                                        | todos                           | AppLayout                   |
-| `/tarefas` e `/tarefas/:id` | Tarefas em segundo plano e resultado (PDF, resumo, estatísticas da importação) | todos (próprias)                | AppLayout                   |
-| `/equipe`                   | Usuários e convites                                                            | owner, admin                    | AppLayout                   |
-| `/configuracoes/perfil`     | Nome e senha, sair de todos os dispositivos                                    | todos                           | AppLayout                   |
-| `/configuracoes/empresa`    | Dados da empresa                                                               | owner (admin só leitura)        | AppLayout                   |
-| `/plataforma`               | Empresas (listar, suspender), link para `/admin/queues`                        | superadmin                      | PlatformLayout              |
-| `*`                         | 404 amigável                                                                   | —                               | —                           |
+| Rota                        | Tela                                                                                                                | Acesso                          | Layout                      |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------- | --------------------------- |
+| `/entrar`                   | Login                                                                                                               | público (redireciona se logado) | PublicLayout                |
+| `/cadastro`                 | Registro de empresa                                                                                                 | público                         | PublicLayout                |
+| `/esqueci-senha`            | Solicitar recuperação                                                                                               | público                         | PublicLayout                |
+| `/redefinir-senha?token=`   | Nova senha                                                                                                          | público                         | PublicLayout                |
+| `/convite?token=`           | Aceitar convite (mostra empresa e papel)                                                                            | público                         | PublicLayout                |
+| `/`                         | **Landing page** para visitante anônimo; autenticado vai para `/produtos` (ou `/plataforma`, superadmin sem tenant) | público                         | própria                     |
+| `/produtos`                 | Dashboard: listagem de produtos                                                                                     | todos os papéis                 | AppLayout                   |
+| `/produtos/novo`            | Formulário de criação                                                                                               | owner, admin                    | AppLayout                   |
+| `/produtos/:id`             | Detalhe do produto                                                                                                  | todos                           | AppLayout                   |
+| `/produtos/:id/editar`      | Formulário de edição                                                                                                | owner, admin                    | AppLayout                   |
+| `/produtos/importar`        | Upload de CSV + modelo                                                                                              | owner, admin                    | AppLayout                   |
+| `/chat`                     | Chat (nova conversa)                                                                                                | todos                           | AppLayout (modo tela cheia) |
+| `/chat/:conversationId`     | Conversa existente                                                                                                  | dono                            | AppLayout                   |
+| `/notificacoes`             | Central de notificações                                                                                             | todos                           | AppLayout                   |
+| `/tarefas` e `/tarefas/:id` | Tarefas em segundo plano e resultado (PDF, resumo, estatísticas da importação)                                      | todos (próprias)                | AppLayout                   |
+| `/equipe`                   | Usuários e convites                                                                                                 | owner, admin                    | AppLayout                   |
+| `/configuracoes/perfil`     | Nome e senha, sair de todos os dispositivos                                                                         | todos                           | AppLayout                   |
+| `/configuracoes/empresa`    | Dados da empresa                                                                                                    | owner (admin só leitura)        | AppLayout                   |
+| `/plataforma`               | Empresas (listar, suspender), link para `/admin/queues`                                                             | superadmin                      | PlatformLayout              |
+| `*`                         | 404 amigável                                                                                                        | —                               | —                           |
 
 Guardas: `RequireAuth` (consulta `useMe()`; enquanto carrega mostra skeleton), `RequirePermission(permission)` (esconde/bloqueia; acesso direto por URL mostra tela "Sem permissão"). A autorização real é sempre do backend.
 
@@ -36,7 +36,8 @@ Guardas: `RequireAuth` (consulta `useMe()`; enquanto carrega mostra skeleton), `
 
 - **AppLayout**: sidebar fixa ≥ 1024 px (logo, Produtos, Chat, Tarefas, Equipe*, Configurações), topbar com busca rápida de produtos, seletor de tema, sino de notificações (badge com não lidas), menu do usuário (nome, empresa, papel, sair). < 1024 px: sidebar vira drawer acionado por botão hambúrguer; < 640 px: tabelas viram lista de cards.
 - **PlatformLayout**: variante simplificada para superadmin (com seletor de tema).
-- **PublicLayout**: cabeçalho com a marca e o seletor de tema; card central com o formulário.
+- **PublicLayout**: cabeçalho com a marca (link para `/`, a landing) e o seletor de tema; card central com o formulário.
+- **Landing** (`/`): não usa layout do app; tem cabeçalho e rodapé próprios (ver [Landing page](#landing-page)).
 
 ## Organização do código
 
@@ -49,7 +50,7 @@ frontend/src/
 └── features/<x>/   # api/ (funções + query keys), hooks/, components/, pages/
 ```
 
-Features: `auth`, `products`, `chat`, `notifications`, `tasks`, `team`, `settings`, `platform`.
+Features: `auth`, `products`, `chat`, `notifications`, `tasks`, `team`, `settings`, `platform`, `landing`.
 
 ## Padrões técnicos
 
@@ -165,6 +166,40 @@ rg -n "\b(bg|text|border|ring|divide|outline|fill|stroke|placeholder|from|via|to
 
 Cada componente espelha uma seção do design system, com variantes por props e `className` composável (`cn()` = `clsx` + `tailwind-merge`):
 `Button` (primary/secondary/ghost/danger; sm/md/lg; `loading`), `IconButton`, `Input`, `Textarea`, `Select`, `Combobox`, `Checkbox`, `Switch`, `PriceInput`, `FormField` (label + erro + hint), `Card`, `Badge` (status/categoria), `Avatar`, `Table` (+ versão card mobile), `Pagination`, `Tabs`, `Dialog`, `ConfirmDialog`, `Drawer`, `Dropdown`, `Popover`, `Tooltip`, `Toast`/`Toaster`, `Skeleton`, `Spinner`, `ProgressBar`, `EmptyState`, `ErrorState`, `FileDropzone`, `PageHeader`, `GlowOrb` (decorativo).
+
+## Landing page
+
+Página pública em `/` (RF-32, D-29). `app/pages/home-route.tsx` decide: com sessão (`me`) leva ao
+app; sem sessão, enquanto o `GET /api/auth/me` carrega ou se ele falhar, mostra a landing (chunk
+`lazy` próprio, ~9 kB gzip). A landing não faz nenhuma requisição além do `/me` e não conecta o
+Socket.IO (RNF-16).
+
+```text
+features/landing/
+├── content.ts              # textos dos cards, passos, FAQ e o roteiro da demonstração do chat
+├── hooks/
+│   ├── use-reveal.ts       # um IntersectionObserver por página para as classes `.reveal`
+│   └── use-showcase-script.ts  # máquina de estados da demonstração (setTimeout encadeado)
+├── components/             # landing-header, hero, chat-showcase, feature-grid, how-it-works,
+│                           # agent-flow, faq, final-cta, landing-footer, section
+└── pages/landing-page.tsx  # compõe as seções e define o <title>
+```
+
+- **Textos**: edite só `content.ts`. Regra: descrever apenas o que o sistema faz (cada card cita
+  os RF da PRD em comentário) — sem preços, números de clientes, logos ou depoimentos.
+- **Demonstração do chat** (`chat-showcase.tsx`): roteirizada no cliente, sem api nem LLM. Usa os
+  mesmos componentes visuais do chat real (`features/chat/components/chat-bubbles.tsx`:
+  `UserBubble`, `AssistantBubble`, `AssistantStep`, `ProductCardList`). Para mudar uma cena, edite
+  `SHOWCASE_SCENES` (pergunta, resposta em Markdown, produtos tipados como `ProductSummaryDTO` e a
+  legenda para leitores de tela) e o ritmo em `SHOWCASE_TIMING`. A animação pausa pelo botão, com a
+  aba oculta e fora da viewport; com `prefers-reduced-motion` mostra o estado final da cena 1.
+- **Desempenho**: o primeiro commit monta só cabeçalho e hero; as seções abaixo da dobra entram numa
+  transição do React (sem tarefa longa). A área de mensagens da demonstração tem altura fixa
+  (CLS) e `contain: strict`.
+- **SEO**: meta tags e Open Graph estáticos no `index.html`; `public/robots.txt` e
+  `public/sitemap.xml` (domínio `mini-saas.com.br`).
+- **Rolagem**: `scroll-padding-top` e `scroll-behavior: smooth` (este só sem
+  `prefers-reduced-motion`) valem apenas com a landing montada (`html:has([data-landing])`).
 
 ## Acessibilidade e responsividade
 

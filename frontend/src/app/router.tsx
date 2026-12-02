@@ -8,7 +8,7 @@ import { RequirePermission } from '../features/auth/components/require-permissio
 import { AppLayout, AppLayoutSkeleton, type AppRouteHandle } from './layouts/app-layout';
 import { PlatformLayout } from './layouts/platform-layout';
 import { PublicLayout } from './layouts/public-layout';
-import { HomeRedirect } from './pages/home-redirect';
+import { HomeRoute } from './pages/home-route';
 import { NotFoundPage } from './pages/not-found-page';
 import { RouteErrorPage } from './pages/route-error-page';
 
@@ -66,6 +66,8 @@ export const router = createBrowserRouter([
   {
     errorElement: <RouteErrorPage />,
     children: [
+      // §21.5 / D-29 — landing para anônimo; autenticado é levado para o app (fora do RequireAuth).
+      { index: true, element: <HomeRoute /> },
       {
         element: <PublicLayout />,
         children: [
@@ -90,7 +92,6 @@ export const router = createBrowserRouter([
       {
         element: <RequireAuth fallback={<AppLayoutSkeleton />} />,
         children: [
-          { index: true, element: <HomeRedirect /> },
           {
             element: <PlatformLayout />,
             children: [

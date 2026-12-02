@@ -290,6 +290,34 @@
   }
 }
 
+/* Linhas do diagrama de fluxo do DS (§"Motion"): trilho translúcido + pulso que percorre o
+   caminho com `animate-flow-dash`. */
+@utility flow-track {
+  opacity: 0.28;
+}
+
+@utility flow-pulse {
+  stroke-dasharray: 10 90;
+  filter: drop-shadow(0 0 3px #00bfabbf);
+}
+
+/* Movimento de entrada do DS (`.reveal`): `use-reveal` marca `data-visible="true"` ao entrar na
+   viewport. Com prefers-reduced-motion o conteúdo já aparece visível (regra no fim do arquivo). */
+@layer components {
+  .reveal {
+    opacity: 0;
+    transform: translateY(26px);
+    transition:
+      opacity 0.75s var(--ease-expressive),
+      transform 0.75s var(--ease-expressive);
+  }
+
+  .reveal[data-visible='true'] {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @layer base {
   html {
     color-scheme: dark;
@@ -299,6 +327,18 @@
 
   html[data-theme='light'] {
     color-scheme: light;
+  }
+
+  /* Landing (§21.5): âncoras não ficam sob o cabeçalho fixo; rolagem suave só sem
+     prefers-reduced-motion. Restrito à landing para não mudar a rolagem das telas do app. */
+  html:has([data-landing]) {
+    scroll-padding-top: 6.5rem;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html:has([data-landing]) {
+      scroll-behavior: smooth;
+    }
   }
 
   /* Troca de tema instantânea (RNF-15): `lib/theme.ts` marca o <html> por um quadro para que as
@@ -353,5 +393,10 @@
   ::after {
     transition: none !important;
     animation: none !important;
+  }
+
+  .reveal {
+    opacity: 1;
+    transform: none;
   }
 }

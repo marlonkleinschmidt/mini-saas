@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 
 import { toast } from '../../../components/ui';
 import { errorMessage } from '../../../lib/form';
+import { SIGNING_OUT_STATE } from '../redirect';
 
 import { endSession, useLogout, useLogoutAll } from './use-auth-mutations';
 
@@ -17,7 +18,8 @@ export function useSignOut() {
   const logoutAll = useLogoutAll();
 
   async function finish(message: string) {
-    await navigate('/entrar', { replace: true });
+    // `signingOut`: o /entrar não devolve ao app (nem à landing, D-29) enquanto o `me` ainda existe.
+    await navigate('/entrar', { replace: true, state: SIGNING_OUT_STATE });
     endSession(queryClient);
     toast.success(message);
   }

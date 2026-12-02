@@ -10,3 +10,9 @@ export function safeNextPath(next: string | null): string {
  */
 export const isServerPath = (path: string): boolean =>
   path === '/admin/queues' || path.startsWith('/admin/queues/');
+
+/** Estado de navegação do "Sair": o `/entrar` não redireciona quem ainda tem `me` em cache. */
+export const SIGNING_OUT_STATE = { signingOut: true } as const;
+
+export const isSigningOut = (state: unknown): boolean =>
+  typeof state === 'object' && state !== null && 'signingOut' in state;
