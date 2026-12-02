@@ -1,7 +1,10 @@
 # Mini SaaS
 
 Plataforma SaaS multi-tenant em que empresas gerenciam um catálogo de produtos e conversam com um
-agente de IA que responde com base nesse catálogo. Os requisitos completos estão no `PRD.md`, na
+agente de IA que responde com base nesse catálogo. Cada empresa (tenant) gerencia a equipe com os
+papéis proprietário, administrador e membro; tarefas pesadas (relatório PDF, importação CSV, resumo
+por IA, emails) rodam em segundo plano com notificação em tempo real; operadores da plataforma
+(superadmin) acompanham e suspendem empresas. Os requisitos completos estão no `PRD.md`, na
 raiz do repositório, que é a fonte única de verdade do projeto.
 
 ## Monorepo
@@ -42,6 +45,25 @@ npm run migrate:create -- <descricao>            # cria o arquivo em backend/mig
 No Windows fora do WSL2 o hot reload por bind mount exige polling: defina
 `CHOKIDAR_USEPOLLING=true` no `.env` e recrie o serviço `web` (`docker compose up -d web`).
 
+## Dados de demonstração
+
+```bash
+docker compose exec api npm run seed -- --reset
+```
+
+Cria 3 empresas ativas e uma suspensa, com equipe, produtos, conversas, tarefas e notificações. Senha
+de todos os usuários: `Demo@12345`. Exemplos de acesso:
+
+| Papel            | Email                       | Tela inicial                     |
+| ---------------- | --------------------------- | -------------------------------- |
+| Proprietário     | `owner@aurora.demo`         | `/produtos` (gestão completa)    |
+| Administrador    | `admin@aurora.demo`         | `/produtos` (sem alterar papéis) |
+| Membro           | `member1@aurora.demo`       | `/produtos` (só consulta e chat) |
+| Superadmin       | `superadmin@mini-saas.demo` | `/plataforma`                    |
+| Empresa suspensa | `owner@pontocerto.demo`     | login recusado (acesso suspenso) |
+
+Mais detalhes em [Operação](operacao.md) e [API → Dados de demonstração](api.md#dados-de-demonstracao).
+
 ## Frontend
 
 A SPA roda em `http://localhost:5173`. Em desenvolvimento o Vite faz proxy de `/api`, `/socket.io` e
@@ -55,6 +77,15 @@ Gate de qualidade, obrigatório ao fim de cada tarefa:
 ```bash
 npm run lint && npm run typecheck && npm run build
 ```
+
+## Mapa da documentação
+
+- [Arquitetura](arquitetura.md): componentes, fluxos e modelo de dados.
+- [Multi-tenant](multi-tenant.md) e [Segurança](seguranca.md): isolamento, sessão, RBAC.
+- [API](api.md), [Filas e agendamentos](filas.md), [Tempo real](tempo-real.md) e
+  [Agente de IA](agente-ia.md).
+- [Frontend e design system](frontend.md).
+- [Deploy](deploy.md), [Backup e restore](backup-restore.md) e [Operação](operacao.md).
 
 ## Documentação
 

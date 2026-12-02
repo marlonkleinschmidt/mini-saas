@@ -63,7 +63,7 @@ export function ProductFilters({ filters, hasFilters, onChange, onClear }: Produ
       <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(2,minmax(0,1fr))_repeat(2,9.5rem)_minmax(0,1fr)]'>
         <FormField label='Categoria' hideLabel>
           <Select
-            placeholder={categories.isPending ? 'Carregando categorias…' : 'Todas as categorias'}
+            placeholder={categories.isPending ? 'Carregando categorias...' : 'Todas as categorias'}
             value={filters.category ?? ''}
             options={categoryOptions}
             onChange={(event) => onChange({ category: event.target.value || null })}

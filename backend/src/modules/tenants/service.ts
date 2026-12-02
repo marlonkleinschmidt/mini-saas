@@ -36,7 +36,7 @@ export const tenantsService = {
       UserModel.countDocuments({}),
       ProductModel.countDocuments({}),
     ]);
-    if (!tenant) throw new NotFoundError('Empresa');
+    if (!tenant) throw new NotFoundError('Empresa', { feminine: true });
     return { ...toTenantDTO(tenant), stats: { users, products } };
   },
 
@@ -46,7 +46,7 @@ export const tenantsService = {
       { $set: { name: input.name } },
       { new: true, runValidators: true },
     );
-    if (!tenant) throw new NotFoundError('Empresa');
+    if (!tenant) throw new NotFoundError('Empresa', { feminine: true });
     return toTenantDTO(tenant);
   },
 };

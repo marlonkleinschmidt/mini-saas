@@ -6,6 +6,7 @@ import { chatRouter } from '../modules/chat/routes.js';
 import { invitationsRouter } from '../modules/invitations/routes.js';
 import { mediaRouter } from '../modules/media/routes.js';
 import { notificationsRouter } from '../modules/notifications/routes.js';
+import { platformRouter } from '../modules/platform/routes.js';
 import { productsRouter } from '../modules/products/routes.js';
 import { reportsRouter } from '../modules/reports/routes.js';
 import { tasksRouter } from '../modules/tasks/routes.js';
@@ -26,4 +27,5 @@ export function registerRoutes(app: Express): void {
   app.use('/api/reports', reportsRouter);
   app.use('/api/ai', aiRouter);
   app.use('/api/chat', chatRouter);
+  app.use('/api/platform', platformRouter);
 }

@@ -30,10 +30,16 @@ markdown_extensions:
           class: mermaid
           format: !!python/name:pymdownx.superfences.fence_code_format
 
-# As demais páginas da §25 entram na navegação à medida que são escritas (mkdocs --strict).
 nav:
   - Visão geral: index.md
+  - Arquitetura: arquitetura.md
+  - Multi-tenant: multi-tenant.md
   - API: api.md
   - Filas e agendamentos: filas.md
   - Tempo real: tempo-real.md
   - Agente de IA: agente-ia.md
+  - Segurança: seguranca.md
+  - Frontend e design system: frontend.md
+  - Deploy: deploy.md
+  - Backup e restore: backup-restore.md
+  - Operação: operacao.md

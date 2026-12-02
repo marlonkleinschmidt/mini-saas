@@ -324,3 +324,46 @@ docker compose exec api npm run create-superadmin -- --email ops@exemplo.com --n
 
 A senha é lida sem eco (ou de `--password-stdin`). Se o email já for de um superadmin, o script
 oferece redefinir a senha (e revoga as sessões dele).
+
+## Plataforma
+
+Rotas do superadmin (`platform:tenants`). O superadmin vê só metadados e contagens das empresas,
+nunca dados de domínio (produtos, conversas, arquivos).
+
+| Método | Rota                               | Corpo / query                         | Resposta               |
+| ------ | ---------------------------------- | ------------------------------------- | ---------------------- |
+| GET    | `/api/platform/tenants`            | `q`, `status`, `sort`, paginação      | lista de empresas      |
+| PATCH  | `/api/platform/tenants/:id/status` | `{ status: 'active' \| 'suspended' }` | empresa atualizada     |
+| GET    | `/api/platform/stats`              | —                                     | totais e jobs por fila |
+
+- Listagem: `q` busca no nome e no identificador (slug); `status` = `active` ou `suspended`;
+  `sort` aceita `name` e `createdAt` (padrão `-createdAt`). Cada item:
+  `{ id, name, slug, status, suspendedAt, createdAt, usersCount, productsCount }`.
+- Suspender incrementa o `tokenVersion` de todos os usuários da empresa e revoga os refresh tokens
+  na mesma transação; em seguida os caches de sessão são invalidados e um `session:revoked`
+  (`reason: 'tenant_suspended'`) é publicado para a sala `tenant:{id}`, o que desconecta os sockets
+  da empresa na hora. Enquanto suspensa, login e refresh respondem `403 TENANT_SUSPENDED`.
+- Reativar libera novos logins; quem estava conectado precisa entrar de novo.
+- Stats: `{ tenants: { total, active, suspended }, users, products, queues }`, com
+  `queues[fila] = { waiting, active, delayed, completed, failed }` para `ai`, `email`, `reports`,
+  `imports` e `maintenance`.
+- Empresa inexistente → `404`; usuário sem `platform:tenants` → `403`.
+
+## Dados de demonstração
+
+```bash
+docker compose exec api npm run seed -- --reset
+```
+
+Gera 3 empresas ativas (Aurora Eletrônicos, Café Serra Verde e Moda Litoral) e uma suspensa (Ponto
+Certo Ferramentas), cada uma com owner, admin e membros (um desativado), convites pendentes e
+expirado, 15–25 produtos, conversas com o agente, tarefas concluídas e com falha e notificações.
+Os dados são reprodutíveis (`faker` com seed fixa). Flags: `--reset` (apaga os dados de domínio
+antes; superadmins são mantidos), `--tenants=N` (empresas ativas, 1–20) e `--products=N`
+(produtos por empresa, 1–200). Sem `--reset`, o seed recusa rodar se os dados já existirem. Em
+produção exige `--force` e a palavra `CONFIRMAR` digitada.
+
+Senha de todos os usuários: `Demo@12345`. Emails previsíveis — `owner@aurora.demo`,
+`admin@aurora.demo`, `member1@aurora.demo` (até `member3`, desativado), e o mesmo padrão em
+`serraverde.demo`, `litoral.demo` e `pontocerto.demo`. Fora de produção o seed cria também o
+superadmin `superadmin@mini-saas.demo`. A tabela completa de credenciais é impressa ao final.

@@ -77,12 +77,22 @@ export function loadTenantSession(tenantId: string): Promise<TenantSessionState 
   });
 }
 
-/** Chamar após mudar status, papel ou tokenVersion do usuário. */
-export async function invalidateUserSession(userId: string): Promise<void> {
+async function invalidate(keys: string[]): Promise<void> {
+  if (keys.length === 0) return;
   try {
-    await getRedisCache().del(userKey(userId));
+    await getRedisCache().del(...keys);
   } catch (err) {
     // Sem a invalidação, o estado antigo vale no máximo até o TTL de 60 s.
-    logger.warn({ err, userId }, 'falha ao invalidar o cache de sessão');
+    logger.warn({ err, keys: keys.length }, 'falha ao invalidar o cache de sessão');
   }
+}
+
+/** Chamar após mudar status, papel ou tokenVersion do(s) usuário(s). */
+export async function invalidateUserSession(...userIds: string[]): Promise<void> {
+  await invalidate(userIds.map(userKey));
+}
+
+/** Chamar após mudar o status do tenant (suspensão/reativação). */
+export async function invalidateTenantSession(tenantId: string): Promise<void> {
+  await invalidate([tenantKey(tenantId)]);
 }

@@ -38,8 +38,15 @@ export class ForbiddenError extends AppError {
 
 /** Recurso inexistente ou de outro tenant — sempre 404, nunca 403 (§11.9). */
 export class NotFoundError extends AppError {
-  constructor(resource?: string) {
-    super(404, 'NOT_FOUND', resource ? `${resource} não encontrado.` : 'Registro não encontrado.');
+  /** `feminine` concorda a mensagem com o recurso (ex.: "Empresa não encontrada."). */
+  constructor(resource?: string, { feminine = false }: { feminine?: boolean } = {}) {
+    super(
+      404,
+      'NOT_FOUND',
+      resource
+        ? `${resource} não ${feminine ? 'encontrada' : 'encontrado'}.`
+        : 'Registro não encontrado.',
+    );
   }
 }
 

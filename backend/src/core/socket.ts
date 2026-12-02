@@ -6,6 +6,7 @@
 //   só aos sockets locais (`io.local`), então N réplicas não duplicam eventos (§16.1). O adapter
 //   Redis mantém as salas coerentes entre réplicas.
 // - A cada 15 min as sessões abertas são revalidadas; revogadas recebem `session:revoked` e caem.
+//   Um `session:revoked` publicado no canal também desconecta os sockets das salas de destino.
 import {
   APP_EVENTS_CHANNEL,
   SOCKET_EVENTS,
@@ -188,6 +189,9 @@ export async function createSocketServer(httpServer: HttpServer): Promise<Socket
       message.event,
       message.data,
     );
+    // Revogação publicada pela api (ex.: suspensão da empresa, §14.13): além de avisar o cliente,
+    // cada réplica derruba na hora os próprios sockets das salas, sem esperar a revalidação.
+    if (message.event === SOCKET_EVENTS.sessionRevoked) io.local.in(rooms).disconnectSockets(true);
   });
   await bridge.subscribe(APP_EVENTS_CHANNEL);
 
