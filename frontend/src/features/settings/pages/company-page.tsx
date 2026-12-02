@@ -88,7 +88,7 @@ function CompanyForm({ tenant, canEdit }: { tenant: TenantDetailsDTO; canEdit: b
 function Stat({ label, value }: { label: string; value: number }) {
   return (
     <Card variant='surface' className='p-5'>
-      <p className='text-[11px] font-semibold tracking-[0.22em] text-white/60 uppercase'>{label}</p>
+      <p className='text-[11px] font-semibold tracking-[0.22em] text-ink/60 uppercase'>{label}</p>
       <p className='mt-2 text-[26px] font-bold tracking-[-0.03em] text-fg tabular-nums'>
         {formatNumber(value)}
       </p>

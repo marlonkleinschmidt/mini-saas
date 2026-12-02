@@ -118,7 +118,7 @@ export function ConversationList({ onNavigate, onRename, onDelete }: Conversatio
                     className={({ isActive }) =>
                       cn(
                         'grid min-h-14 gap-0.5 rounded-2xl py-2.5 pr-12 pl-4 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-focus',
-                        isActive ? 'bg-brand-400/10 ring-1 ring-brand-400/20' : 'hover:bg-white/5',
+                        isActive ? 'bg-brand-400/10 ring-1 ring-brand-400/20' : 'hover:bg-ink/5',
                       )
                     }
                   >
@@ -127,7 +127,7 @@ export function ConversationList({ onNavigate, onRename, onDelete }: Conversatio
                     </span>
                     <span className='flex items-center gap-1.5 text-[12px] text-fg-muted'>
                       {conversation.status === 'responding' && (
-                        <Spinner className='size-3 text-brand-400' label='Respondendo' />
+                        <Spinner className='size-3 text-accent' label='Respondendo' />
                       )}
                       {formatRelative(conversation.lastMessageAt)}
                     </span>

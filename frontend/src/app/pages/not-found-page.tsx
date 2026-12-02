@@ -12,7 +12,7 @@ export function NotFoundPage() {
     >
       <GlowOrb className='top-1/4 left-1/2 -z-10 h-64 w-[36rem] max-w-full -translate-x-1/2' />
       <div className='w-full max-w-md'>
-        <p className='mb-4 text-center text-[11px] font-semibold tracking-[0.28em] text-brand-400 uppercase'>
+        <p className='mb-4 text-center text-[11px] font-semibold tracking-[0.28em] text-accent uppercase'>
           Erro 404
         </p>
         <EmptyState
@@ -24,7 +24,7 @@ export function NotFoundPage() {
               Voltar ao início
             </Link>
           }
-          className='border-solid bg-night-900/70'
+          className='border-solid bg-surface/70'
         />
       </div>
     </main>

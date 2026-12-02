@@ -48,7 +48,7 @@ function ChatWelcome({ onPick, disabled }: { onPick: (text: string) => void; dis
     <div className='flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-5 py-8 text-center'>
       <span
         aria-hidden
-        className='flex size-12 items-center justify-center rounded-2xl bg-brand-400/10 text-brand-400 ring-1 ring-brand-400/20'
+        className='flex size-12 items-center justify-center rounded-2xl bg-brand-400/10 text-accent ring-1 ring-brand-400/20'
       >
         <Sparkles className='size-5' />
       </span>
@@ -65,7 +65,7 @@ function ChatWelcome({ onPick, disabled }: { onPick: (text: string) => void; dis
               type='button'
               disabled={disabled}
               onClick={() => onPick(suggestion)}
-              className='min-h-11 w-full rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-left text-[13.5px] text-white/80 transition-colors outline-none hover:border-brand-400/50 hover:bg-white/[0.06] hover:text-fg focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50'
+              className='min-h-11 w-full rounded-2xl border border-ink/10 bg-ink/[0.03] px-4 py-2.5 text-left text-[13.5px] text-ink/80 transition-colors outline-none hover:border-brand-400/50 hover:bg-ink/[0.06] hover:text-fg focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50'
             >
               {suggestion}
             </button>
@@ -170,7 +170,7 @@ function ConversationPanel({
 
   return (
     <section aria-labelledby='titulo-conversa' className='flex min-h-0 min-w-0 flex-1 flex-col'>
-      <header className='flex h-14 shrink-0 items-center gap-2 border-b border-white/[0.06] px-3 sm:px-5'>
+      <header className='flex h-14 shrink-0 items-center gap-2 border-b border-ink/[0.06] px-3 sm:px-5'>
         <Button variant='ghost' size='sm' className='lg:hidden' onClick={onOpenList}>
           <MessagesSquare className='size-4' />
           Conversas
@@ -241,7 +241,7 @@ export function ChatPage() {
     <div className='flex min-h-0 flex-1'>
       <aside
         aria-label='Histórico de conversas'
-        className='hidden w-72 shrink-0 border-r border-white/[0.06] lg:block'
+        className='hidden w-72 shrink-0 border-r border-ink/[0.06] lg:block'
       >
         <ConversationList {...listProps} />
       </aside>

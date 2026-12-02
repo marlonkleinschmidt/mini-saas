@@ -138,7 +138,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
 
     if (token.startsWith('`')) {
       nodes.push(
-        <code key={key} className='rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[0.92em]'>
+        <code key={key} className='rounded-md bg-ink/[0.06] px-1.5 py-0.5 text-[0.92em]'>
           {token.slice(1, -1)}
         </code>,
       );
@@ -156,7 +156,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
           <Link
             key={key}
             to={path}
-            className='font-medium text-brand-300 underline underline-offset-2 hover:text-brand-200'
+            className='font-medium text-accent underline underline-offset-2 hover:decoration-2'
           >
             {renderInline(label, key)}
           </Link>
@@ -176,7 +176,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
 
 export function Markdown({ content }: { content: string }) {
   return (
-    <div className='grid gap-3 text-[14px] leading-relaxed text-white/85 [overflow-wrap:anywhere]'>
+    <div className='grid gap-3 text-[14px] leading-relaxed text-ink/85 [overflow-wrap:anywhere]'>
       {parseBlocks(content).map((block, index) => {
         const key = `b${index}`;
         switch (block.type) {
@@ -190,7 +190,7 @@ export function Markdown({ content }: { content: string }) {
             return (
               <pre
                 key={key}
-                className='overflow-x-auto rounded-xl bg-night-950/80 p-3 text-[12.5px] leading-[1.75] text-white/75 ring-1 ring-white/[0.06]'
+                className='overflow-x-auto rounded-xl bg-bg/80 p-3 text-[12.5px] leading-[1.75] text-ink/75 ring-1 ring-ink/[0.06]'
               >
                 <code>{block.text}</code>
               </pre>
@@ -200,7 +200,7 @@ export function Markdown({ content }: { content: string }) {
             return (
               <List
                 key={key}
-                className={`grid gap-1.5 pl-5 ${block.ordered ? 'list-decimal' : 'list-disc'} marker:text-brand-400`}
+                className={`grid gap-1.5 pl-5 ${block.ordered ? 'list-decimal' : 'list-disc'} marker:text-accent`}
               >
                 {block.items.map((item, itemIndex) => (
                   <li key={itemIndex}>

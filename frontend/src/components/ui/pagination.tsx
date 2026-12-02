@@ -62,7 +62,7 @@ export function Pagination({
               id={pageSizeId}
               value={pageSize}
               onChange={(event) => onPageSizeChange(Number(event.target.value))}
-              className='h-9 cursor-pointer rounded-full border border-white/10 bg-white/[0.03] px-3 text-[13px] text-fg outline-none hover:border-white/20 focus-visible:ring-2 focus-visible:ring-focus pointer-coarse:h-11'
+              className='h-9 cursor-pointer rounded-full border border-ink/10 bg-ink/[0.03] px-3 text-[13px] text-fg outline-none hover:border-ink/20 focus-visible:ring-2 focus-visible:ring-focus pointer-coarse:h-11'
             >
               {pageSizeOptions.map((option) => (
                 <option key={option} value={option}>
@@ -89,7 +89,7 @@ export function Pagination({
         <ul className='hidden items-center gap-1 sm:flex'>
           {pageWindow(page, pages).map((item, index) =>
             item === 'gap' ? (
-              <li key={`gap-${index}`} aria-hidden className='px-1 text-white/40'>
+              <li key={`gap-${index}`} aria-hidden className='px-1 text-ink/40'>
                 …
               </li>
             ) : (
@@ -102,8 +102,8 @@ export function Pagination({
                   className={cn(
                     'inline-flex h-9 min-w-9 items-center justify-center rounded-full px-2 text-[13px] font-medium tabular-nums transition-all duration-300 outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
                     item === page
-                      ? 'bg-brand-400 text-night-950'
-                      : 'text-white/60 hover:bg-white/5 hover:text-fg',
+                      ? 'bg-brand-400 text-primary-foreground'
+                      : 'text-ink/60 hover:bg-ink/5 hover:text-fg',
                   )}
                 >
                   {item}

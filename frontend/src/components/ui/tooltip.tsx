@@ -43,7 +43,7 @@ export function Tooltip({ content, children, side = 'top', className }: TooltipP
         id={id}
         role='tooltip'
         className={cn(
-          'pointer-events-none absolute left-1/2 z-50 w-max max-w-64 -translate-x-1/2 rounded-xl border border-white/10 bg-night-900/95 px-3 py-2 text-xs leading-snug text-white/85 shadow-float backdrop-blur-md transition-opacity duration-150',
+          'pointer-events-none absolute left-1/2 z-50 w-max max-w-64 -translate-x-1/2 rounded-xl border border-ink/10 bg-surface/95 px-3 py-2 text-xs leading-snug text-ink/85 shadow-float backdrop-blur-md transition-opacity duration-150',
           side === 'top' ? 'bottom-full mb-2' : 'top-full mt-2',
           visible ? 'opacity-100' : 'invisible opacity-0',
           className,

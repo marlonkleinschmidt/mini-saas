@@ -25,13 +25,13 @@ function ProductCards({ products }: { products: ProductSummaryDTO[] }) {
         <li key={product.id}>
           <Link
             to={`/produtos/${product.id}`}
-            className='flex min-h-11 items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-2.5 transition-colors outline-none hover:border-brand-400/40 hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:ring-focus'
+            className='flex min-h-11 items-center gap-3 rounded-2xl border border-ink/[0.08] bg-ink/[0.03] p-2.5 transition-colors outline-none hover:border-brand-400/40 hover:bg-ink/[0.06] focus-visible:ring-2 focus-visible:ring-focus'
           >
             <ProductImage image={product.image} alt={product.name} className='size-12 shrink-0' />
             <span className='grid min-w-0 gap-1'>
               <span className='truncate text-[13.5px] font-medium text-fg'>{product.name}</span>
               <span className='flex flex-wrap items-center gap-2'>
-                <span className='text-[13px] font-semibold text-brand-300'>
+                <span className='text-[13px] font-semibold text-accent'>
                   {formatBRL(product.priceCents)}
                 </span>
                 <Badge className='max-w-full truncate'>{product.category}</Badge>
@@ -91,7 +91,7 @@ function AssistantBody({ message }: { message: ChatMessageDTO }) {
     <div className='grid gap-2'>
       {showStep && (
         <p className='flex items-center gap-2 text-[13.5px] text-fg-muted'>
-          <Spinner className='text-brand-400' />
+          <Spinner className='text-accent' />
           {STEP_LABELS[step]}
         </p>
       )}
@@ -122,11 +122,11 @@ export const ChatMessage = memo(function ChatMessage({ message }: { message: Cha
     <li className='flex gap-3' aria-busy={isAnswering(message) || undefined}>
       <span
         aria-hidden
-        className='mt-1 flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-400/10 text-brand-400 ring-1 ring-brand-400/20'
+        className='mt-1 flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-400/10 text-accent ring-1 ring-brand-400/20'
       >
         <Sparkles className='size-4' />
       </span>
-      <div className='min-w-0 flex-1 rounded-3xl rounded-tl-xl border border-white/[0.07] bg-white/[0.03] px-4 py-3 sm:max-w-[85%] sm:flex-none'>
+      <div className='min-w-0 flex-1 rounded-3xl rounded-tl-xl border border-ink/[0.07] bg-ink/[0.03] px-4 py-3 sm:max-w-[85%] sm:flex-none'>
         <span className='sr-only'>Assistente: </span>
         <AssistantBody message={message} />
       </div>

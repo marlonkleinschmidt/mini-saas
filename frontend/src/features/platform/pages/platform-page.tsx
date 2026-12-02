@@ -56,7 +56,7 @@ const QUEUE_LABELS: Record<QueueName, string> = {
 function Stat({ label, value, hint }: { label: string; value: number; hint?: string }) {
   return (
     <Card variant='surface' className='p-5'>
-      <p className='text-[11px] font-semibold tracking-[0.22em] text-white/60 uppercase'>{label}</p>
+      <p className='text-[11px] font-semibold tracking-[0.22em] text-ink/60 uppercase'>{label}</p>
       <p className='mt-2 text-[26px] font-bold tracking-[-0.03em] text-fg tabular-nums'>
         {formatNumber(value)}
       </p>

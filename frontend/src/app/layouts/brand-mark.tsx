@@ -20,6 +20,7 @@ export function BrandMark({ to = '/', className }: { to?: string; className?: st
         className,
       )}
     >
+      {/* Exceção da §22.4: o tile da marca é fixo (brand-400 + night-950) nos dois temas, como o favicon. */}
       <span
         aria-hidden
         className='flex size-7 items-center justify-center rounded-xl bg-brand-400 text-night-950'

@@ -34,8 +34,9 @@ Guardas: `RequireAuth` (consulta `useMe()`; enquanto carrega mostra skeleton), `
 
 ## Layout
 
-- **AppLayout**: sidebar fixa ≥ 1024 px (logo, Produtos, Chat, Tarefas, Equipe*, Configurações), topbar com busca rápida de produtos, sino de notificações (badge com não lidas), menu do usuário (nome, empresa, papel, sair). < 1024 px: sidebar vira drawer acionado por botão hambúrguer; < 640 px: tabelas viram lista de cards.
-- **PlatformLayout**: variante simplificada para superadmin.
+- **AppLayout**: sidebar fixa ≥ 1024 px (logo, Produtos, Chat, Tarefas, Equipe*, Configurações), topbar com busca rápida de produtos, seletor de tema, sino de notificações (badge com não lidas), menu do usuário (nome, empresa, papel, sair). < 1024 px: sidebar vira drawer acionado por botão hambúrguer; < 640 px: tabelas viram lista de cards.
+- **PlatformLayout**: variante simplificada para superadmin (com seletor de tema).
+- **PublicLayout**: cabeçalho com a marca e o seletor de tema; card central com o formulário.
 
 ## Organização do código
 
@@ -43,7 +44,7 @@ Guardas: `RequireAuth` (consulta `useMe()`; enquanto carrega mostra skeleton), `
 frontend/src/
 ├── app/            # router, providers (Query, Auth, Socket, Toaster), layouts e páginas gerais
 ├── components/ui/  # componentes do design system (as telas importam só daqui)
-├── lib/            # api (Axios), socket, query-client, format (datas/moeda), form, cn
+├── lib/            # api (Axios), socket, query-client, format (datas/moeda), form, cn, theme
 ├── styles/         # globals.css: tokens do DS em @theme + camada semântica
 └── features/<x>/   # api/ (funções + query keys), hooks/, components/, pages/
 ```
@@ -83,7 +84,82 @@ as escalas padrão do Tailwind zeradas no `@theme` (classes fora do DS não são
 Camada semântica (D-22 do PRD): `--primary` = `brand-400` com texto `night-950` (contraste 5,3:1)
 e hover `brand-300`; foco em `brand-400`; bordas translúcidas (branco 8%); texto secundário branco
 60%; `--danger` `#ff5f57`, `--warning` `#f5b44c` e `--success` `brand-300`. O tema escuro é o
-padrão.
+padrão do DS; o claro é descrito em [Temas](#temas).
+
+## Temas
+
+O frontend tem tema **escuro** e **claro** em todas as telas (RF-31, D-28). O DS só documenta o
+escuro; o claro é uma segunda camada semântica feita **somente** com tokens do DS e misturas
+`color-mix(in oklab, …)` entre eles. A referência normativa é a §22.4 do PRD (valores e contrastes).
+
+### Preferência
+
+- Seletor "Tema" (`app/layouts/theme-menu.tsx`) na topbar do `AppLayout` e do `PlatformLayout` e no
+  cabeçalho do `PublicLayout`: Sistema (padrão), Claro e Escuro, como itens de escolha única
+  (`menuitemradio` + `aria-checked`, propriedade `checked` do `DropdownItem`).
+- A escolha vale **por dispositivo**: `localStorage['mini-saas:theme']`, sem nada no servidor.
+  "Sistema" segue `prefers-color-scheme` e acompanha a mudança do sistema operacional sem recarregar;
+  a troca numa aba vale nas outras (evento `storage`). Com o `localStorage` bloqueado vale "Sistema".
+- `public/theme-init.js` (script clássico, primeiro item do `<head>`; a CSP não aceita script inline)
+  aplica `data-theme`, `color-scheme` e a `theme-color` antes do primeiro paint, sem quadro no tema
+  errado. Depois, `lib/theme.ts` (`initTheme()` no `main.tsx` e o hook `useTheme()` →
+  `{ preference, resolved, setPreference }`) assume. A chave e as cores ficam iguais nos dois arquivos.
+- A troca é instantânea: durante um quadro o `<html>` recebe `data-theme-switching`, que desliga as
+  transições. Nenhum componente lê `prefers-color-scheme` ou `data-theme` por conta própria: o CSS usa
+  a camada semântica e o JS (raro) usa `useTheme().resolved`.
+
+### Tokens
+
+Variáveis em `:root` (escuro) e `:root[data-theme='light']` (claro), expostas como utilitários pelo
+`@theme inline` do `globals.css`:
+
+| Variável           | Utilitário           | Escuro      | Claro                      |
+| ------------------ | -------------------- | ----------- | -------------------------- |
+| `--bg`             | `bg-bg`              | `night-950` | `brand-200` 10% + branco   |
+| `--surface`        | `bg-surface`         | `night-900` | branco                     |
+| `--surface-raised` | `bg-surface-raised`  | `night-850` | branco (borda + sombra)    |
+| `--ink`            | `*-ink/{alfa}`       | branco      | `night-950`                |
+| `--border`         | `border-line`        | branco 8%   | `night-950` 10%            |
+| `--border-strong`  | `border-line-strong` | branco 15%  | `night-950` 18%            |
+| `--text`           | `text-fg`            | branco      | `night-950`                |
+| `--text-muted`     | `text-fg-muted`      | branco 60%  | `night-950` 65%            |
+| `--accent`         | `text-accent`        | `brand-300` | `brand-700`                |
+| `--primary`        | `bg-primary`         | `brand-400` | `brand-400`                |
+| `--focus-ring`     | `ring-focus`         | `brand-400` | `brand-600`                |
+| `--danger`         | `text-danger`        | `#ff5f57`   | vermelho 65% + `night-950` |
+| `--warning`        | `text-warning`       | `#f5b44c`   | âmbar 60% + `night-950`    |
+| `--success`        | `text-success`       | `brand-300` | `brand-700`                |
+
+- **Sombras** pretas do DS (`shadow-float`, `-pill`, `-card`, `-panel`, `-avatar`) leem
+  `--elevation-*`: no claro, mesma geometria com `night-950` a 12–18%. As teal não mudam.
+- **Decorativos** (`glow-radial`, `glow-section`, `surface-cta`, `GlowOrb`) têm opacidade menor no
+  claro pela variante `light:` — permitida só neles e nas exceções abaixo.
+- **Base**: `color-scheme`, barra de rolagem `brand-600` sobre `--bg`, fundo do `dialog` com
+  `night-950` 75% (escuro) / 35% (claro), seleção igual nos dois temas.
+
+Os componentes e telas usam só a camada semântica. Hierarquias de texto e sobreposições usam
+`ink` com alfa (`text-ink/85`, `bg-ink/5`, `border-ink/10`); links, preços e eyebrows usam
+`text-accent`; texto sobre `bg-primary`/`bg-brand-400` usa `text-primary-foreground`. Tons de
+`brand-400` com alfa, `bg-brand-400` em indicadores e degradês `from-brand-*`/`to-brand-*` valem nos
+dois temas.
+
+### Gate de cores
+
+Exceções com cor fixa, comentadas no código: tile do `BrandMark` e `favicon.svg`, cores do
+`GlowOrb` e o botão branco do `Switch`. Qualquer outro resultado deste comando é bug:
+
+```bash
+rg -n "\b(bg|text|border|ring|divide|outline|fill|stroke|placeholder|from|via|to|shadow)-(white|night-[0-9]+|red|amber)\b|\btext-brand-[0-9]+" frontend/src --glob '!styles/globals.css'
+```
+
+### Como adicionar uma cor nova
+
+1. Use um token que já existe no `@theme` (o DS é a fonte da verdade); cor fora do DS exige decisão
+   na §2 do PRD.
+2. Se a cor precisa mudar com o tema, crie a variável em `:root` **e** em `:root[data-theme='light']`
+   e exponha-a no `@theme inline` (`--color-<nome>: var(--<nome>)`).
+3. Confira o contraste nos dois temas (texto ≥ 4,5:1; foco e indicadores ≥ 3:1) e atualize a tabela
+   da §22.4 do PRD e a desta página.
 
 ### Componentes
 

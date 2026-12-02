@@ -108,7 +108,7 @@ export function ProductImageField({
   const uploadError = upload.isError ? errorMessage(upload.error) : undefined;
 
   const uploadTab = upload.isPending ? (
-    <div className='grid gap-4 rounded-2xl border border-white/10 bg-white/[0.02] p-4'>
+    <div className='grid gap-4 rounded-2xl border border-ink/10 bg-ink/[0.02] p-4'>
       {pendingPreview && (
         <img
           src={pendingPreview}

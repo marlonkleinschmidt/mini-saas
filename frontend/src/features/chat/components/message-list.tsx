@@ -161,7 +161,7 @@ export function MessageList({
               window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
             )
           }
-          className='absolute bottom-4 left-1/2 -translate-x-1/2 bg-night-900/90 shadow-float'
+          className='absolute bottom-4 left-1/2 -translate-x-1/2 bg-surface/90 shadow-float'
         >
           <ArrowDown className='size-4' />
           Ir para o fim

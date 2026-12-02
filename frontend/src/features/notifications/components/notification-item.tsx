@@ -8,10 +8,10 @@ import { useMarkNotificationRead } from '../hooks/use-notifications';
 import type { NotificationDTO, NotificationType } from '@mini-saas/shared';
 
 const TYPE_STYLES: Record<NotificationType, { icon: typeof Bell; tile: string }> = {
-  'task.completed': { icon: CircleCheck, tile: 'bg-brand-400/15 text-brand-300 ring-brand-400/30' },
+  'task.completed': { icon: CircleCheck, tile: 'bg-brand-400/15 text-accent ring-brand-400/30' },
   'task.failed': { icon: TriangleAlert, tile: 'bg-danger/10 text-danger ring-danger/30' },
-  'invitation.accepted': { icon: UserPlus, tile: 'bg-white/[0.06] text-white/80 ring-white/15' },
-  system: { icon: Bell, tile: 'bg-white/[0.06] text-white/80 ring-white/15' },
+  'invitation.accepted': { icon: UserPlus, tile: 'bg-ink/[0.06] text-ink/80 ring-ink/15' },
+  system: { icon: Bell, tile: 'bg-ink/[0.06] text-ink/80 ring-ink/15' },
 };
 
 interface NotificationItemProps {
@@ -43,7 +43,7 @@ export function NotificationItem({
       type='button'
       onClick={onClick}
       className={cn(
-        'flex w-full items-start gap-3 rounded-2xl text-left transition-colors outline-none hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-focus',
+        'flex w-full items-start gap-3 rounded-2xl text-left transition-colors outline-none hover:bg-ink/[0.04] focus-visible:ring-2 focus-visible:ring-focus',
         compact ? 'px-3 py-2.5' : 'px-4 py-3.5',
       )}
     >
@@ -57,7 +57,7 @@ export function NotificationItem({
         <span
           className={cn(
             'block text-[13px] leading-snug',
-            unread ? 'font-semibold text-fg' : 'font-medium text-white/75',
+            unread ? 'font-semibold text-fg' : 'font-medium text-ink/75',
           )}
         >
           {notification.title}

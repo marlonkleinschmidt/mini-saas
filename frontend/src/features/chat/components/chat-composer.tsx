@@ -50,7 +50,7 @@ export function ChatComposer({ value, onChange, onSubmit, busy }: ChatComposerPr
 
   return (
     <form onSubmit={submit} className='mx-auto w-full max-w-3xl px-4 pb-4 sm:px-6'>
-      <div className='flex items-end gap-2 rounded-3xl border border-white/10 bg-night-900/80 p-2 shadow-float backdrop-blur-md focus-within:border-brand-400/50'>
+      <div className='flex items-end gap-2 rounded-3xl border border-ink/10 bg-surface/80 p-2 shadow-float backdrop-blur-md focus-within:border-brand-400/50'>
         <Textarea
           ref={textareaRef}
           rows={1}

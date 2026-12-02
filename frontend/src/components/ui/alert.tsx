@@ -15,9 +15,9 @@ const variants = {
   success: {
     box: 'border-brand-400/25 bg-brand-400/[0.06]',
     icon: <CircleCheck />,
-    tile: 'text-brand-300',
+    tile: 'text-accent',
   },
-  info: { box: 'border-white/10 bg-white/[0.03]', icon: <Info />, tile: 'text-white/80' },
+  info: { box: 'border-ink/10 bg-ink/[0.03]', icon: <Info />, tile: 'text-ink/80' },
 } as const;
 
 export interface AlertProps {
@@ -37,7 +37,7 @@ export function Alert({ variant = 'danger', title, children, className }: AlertP
       <span aria-hidden className={cn('mt-0.5 shrink-0 [&_svg]:size-4', style.tile)}>
         {style.icon}
       </span>
-      <div className='min-w-0 text-[13.5px] leading-relaxed text-white/85'>
+      <div className='min-w-0 text-[13.5px] leading-relaxed text-ink/85'>
         {title && <p className='font-semibold text-fg'>{title}</p>}
         {children}
       </div>

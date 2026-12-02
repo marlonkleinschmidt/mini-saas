@@ -41,6 +41,12 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
   },
 
+  // Scripts clássicos servidos pelo frontend (ex.: theme-init.js, D-28): rodam no navegador.
+  {
+    files: ['frontend/public/*.js'],
+    languageOptions: { sourceType: 'script', globals: globals.browser },
+  },
+
   // Healthcheck do Mongo: script do mongosh (CommonJS + globais Mongo/quit).
   {
     files: ['docker/mongo/*.js'],

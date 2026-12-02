@@ -22,7 +22,7 @@ export function PageHeader({ title, eyebrow, description, actions, className }: 
     >
       <div className='min-w-0'>
         {eyebrow && (
-          <p className='mb-2 text-[11px] font-semibold tracking-[0.28em] text-brand-400 uppercase'>
+          <p className='mb-2 text-[11px] font-semibold tracking-[0.28em] text-accent uppercase'>
             {eyebrow}
           </p>
         )}

@@ -80,7 +80,7 @@ function AcceptInvitationForm({
         title={`Entrar na ${invitation.tenantName}`}
         description='Você foi convidado para a equipe. Crie seu acesso para continuar.'
       />
-      <dl className='mb-6 grid gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 text-[13.5px]'>
+      <dl className='mb-6 grid gap-3 rounded-2xl border border-ink/[0.07] bg-ink/[0.02] p-4 text-[13.5px]'>
         <div className='flex items-center justify-between gap-4'>
           <dt className='text-fg-muted'>Papel</dt>
           <dd>
@@ -89,7 +89,7 @@ function AcceptInvitationForm({
         </div>
         <div className='flex items-center justify-between gap-4'>
           <dt className='text-fg-muted'>Válido até</dt>
-          <dd className='text-white/85'>{formatDateTime(invitation.expiresAt)}</dd>
+          <dd className='text-ink/85'>{formatDateTime(invitation.expiresAt)}</dd>
         </div>
       </dl>
       <form noValidate onSubmit={(event) => void onSubmit(event)} className='grid gap-5'>

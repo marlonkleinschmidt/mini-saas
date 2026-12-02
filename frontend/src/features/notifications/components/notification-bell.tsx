@@ -29,7 +29,7 @@ function BellPanel({ close }: { close: () => void }) {
 
   return (
     <div className='grid'>
-      <div className='flex items-center justify-between gap-3 border-b border-white/[0.07] px-4 py-3'>
+      <div className='flex items-center justify-between gap-3 border-b border-ink/[0.07] px-4 py-3'>
         <h2 className='text-sm font-semibold text-fg'>Notificações</h2>
         <Button
           variant='ghost'
@@ -79,7 +79,7 @@ function BellPanel({ close }: { close: () => void }) {
         )}
       </div>
 
-      <div className='border-t border-white/[0.07] p-2'>
+      <div className='border-t border-ink/[0.07] p-2'>
         <Link
           to='/notificacoes'
           onClick={close}
@@ -114,7 +114,7 @@ export function NotificationBell() {
           {count > 0 && (
             <span
               aria-hidden
-              className='pointer-events-none absolute -top-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand-400 px-1 text-[11px] font-semibold text-night-950 ring-2 ring-night-900'
+              className='pointer-events-none absolute -top-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand-400 px-1 text-[11px] font-semibold text-primary-foreground ring-2 ring-surface'
             >
               {count > 99 ? '99+' : count}
             </span>

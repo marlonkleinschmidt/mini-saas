@@ -109,7 +109,7 @@ export function ProductImportPage() {
           </CardHeader>
           <CardContent className='grid gap-4'>
             {upload.isPending ? (
-              <div className='grid gap-4 rounded-2xl border border-white/10 bg-white/[0.02] p-4'>
+              <div className='grid gap-4 rounded-2xl border border-ink/10 bg-ink/[0.02] p-4'>
                 <ProgressBar value={progress} label='Enviando arquivo' showValue />
                 <Button
                   variant='secondary'
@@ -136,7 +136,7 @@ export function ProductImportPage() {
                 <p>Você será notificado quando terminar.</p>
                 <Link
                   to={`/tarefas/${started.id}`}
-                  className='mt-1 inline-block font-semibold text-brand-300 underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-focus'
+                  className='mt-1 inline-block font-semibold text-accent underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-focus'
                 >
                   Acompanhar a importação
                 </Link>
@@ -158,7 +158,7 @@ export function ProductImportPage() {
               {COLUMNS.map((column) => (
                 <div key={column.name} className='grid gap-0.5 sm:grid-cols-[7rem_1fr] sm:gap-3'>
                   <dt>
-                    <code className='rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[13px] text-brand-200'>
+                    <code className='rounded-md bg-ink/[0.06] px-1.5 py-0.5 text-[13px] text-accent'>
                       {column.name}
                     </code>
                   </dt>

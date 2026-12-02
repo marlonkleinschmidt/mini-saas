@@ -28,7 +28,7 @@ import { PRODUCT_STATUS } from '../labels';
 import type { ProductDTO } from '@mini-saas/shared';
 
 const linkClasses =
-  'font-medium text-fg underline-offset-4 outline-none hover:text-brand-200 hover:underline focus-visible:ring-2 focus-visible:ring-focus';
+  'font-medium text-fg underline-offset-4 outline-none hover:text-accent hover:underline focus-visible:ring-2 focus-visible:ring-focus';
 
 function stockLabel(stock: number | null): string {
   return stock === null ? '—' : formatNumber(stock);
@@ -44,7 +44,7 @@ interface RowActionsProps {
 /** Ver, editar e excluir; editar/excluir ficam ocultos para quem não tem a permissão (member). */
 function RowActions({ product, canUpdate, canDelete, onDelete }: RowActionsProps) {
   const iconLink =
-    'inline-flex size-9 shrink-0 items-center justify-center rounded-full text-fg-muted transition-colors outline-none hover:bg-white/5 hover:text-fg focus-visible:ring-2 focus-visible:ring-focus pointer-coarse:size-11 [&_svg]:size-4';
+    'inline-flex size-9 shrink-0 items-center justify-center rounded-full text-fg-muted transition-colors outline-none hover:bg-ink/5 hover:text-fg focus-visible:ring-2 focus-visible:ring-focus pointer-coarse:size-11 [&_svg]:size-4';
   return (
     <div className='flex justify-end gap-1'>
       <Link to={`/produtos/${product.id}`} className={iconLink} aria-label={`Ver ${product.name}`}>
@@ -80,7 +80,7 @@ function ProductsSkeleton() {
       {Array.from({ length: 8 }, (_, index) => (
         <div
           key={index}
-          className='flex items-center gap-4 rounded-2xl border border-white/[0.06] p-3'
+          className='flex items-center gap-4 rounded-2xl border border-ink/[0.06] p-3'
         >
           <Skeleton className='size-12 shrink-0' />
           <div className='grid flex-1 gap-2'>

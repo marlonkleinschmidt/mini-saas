@@ -100,7 +100,7 @@ export function Dialog({
       {open && (
         <div
           className={cn(
-            'max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-3xl border border-white/10 bg-night-900/95 shadow-panel backdrop-blur-xl transition-all duration-400 ease-expressive starting:scale-95 starting:opacity-0',
+            'max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-3xl border border-ink/10 bg-surface/95 shadow-panel backdrop-blur-xl transition-all duration-400 ease-expressive starting:scale-95 starting:opacity-0',
             className,
           )}
         >

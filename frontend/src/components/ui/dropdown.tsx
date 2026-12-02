@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -20,6 +21,11 @@ export interface DropdownItem {
   disabled?: boolean;
   /** Ação destrutiva (ex.: Sair, Excluir). */
   danger?: boolean;
+  /**
+   * Item de escolha única (ex.: tema): com valor definido vira `menuitemradio` com `aria-checked`
+   * e mostra o ícone `Check` quando marcado.
+   */
+  checked?: boolean;
 }
 
 export interface DropdownTriggerProps {
@@ -66,7 +72,9 @@ export function Dropdown({
   }, [open, focusIndex]);
 
   function openAt(position: 'first' | 'last') {
-    const index = position === 'first' ? enabled[0] : enabled.at(-1);
+    // Num menu de escolha única o foco abre na opção marcada.
+    const checked = enabled.find((index) => items[index]?.checked);
+    const index = position === 'first' ? (checked ?? enabled[0]) : enabled.at(-1);
     if (index === undefined) return;
     setFocusIndex(index);
     setOpen(true);
@@ -120,12 +128,12 @@ export function Dropdown({
       <div
         hidden={!open}
         className={cn(
-          'absolute top-full z-40 mt-2 min-w-56 rounded-2xl border border-white/10 bg-night-900/95 p-1.5 shadow-float backdrop-blur-xl',
+          'absolute top-full z-40 mt-2 min-w-56 rounded-2xl border border-ink/10 bg-surface/95 p-1.5 shadow-float backdrop-blur-xl',
           align === 'end' ? 'right-0' : 'left-0',
           className,
         )}
       >
-        {header && <div className='mb-1 border-b border-white/[0.08] px-3 pt-2 pb-3'>{header}</div>}
+        {header && <div className='mb-1 border-b border-ink/[0.08] px-3 pt-2 pb-3'>{header}</div>}
         <div id={menuId} role='menu' aria-label={label} onKeyDown={onMenuKeyDown}>
           {items.map((item, index) => (
             <button
@@ -134,7 +142,8 @@ export function Dropdown({
                 itemRefs.current[index] = element;
               }}
               type='button'
-              role='menuitem'
+              role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
+              aria-checked={item.checked}
               tabIndex={index === focusIndex ? 0 : -1}
               disabled={item.disabled}
               onClick={() => {
@@ -146,11 +155,12 @@ export function Dropdown({
                 'flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm transition-colors outline-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0',
                 item.danger
                   ? 'text-danger hover:bg-danger/10 focus-visible:bg-danger/10'
-                  : 'text-white/80 hover:bg-white/5 hover:text-fg focus-visible:bg-white/5 focus-visible:text-fg',
+                  : 'text-ink/80 hover:bg-ink/5 hover:text-fg focus-visible:bg-ink/5 focus-visible:text-fg',
               )}
             >
               {item.icon}
               {item.label}
+              {item.checked && <Check aria-hidden className='ml-auto text-accent' />}
             </button>
           ))}
         </div>

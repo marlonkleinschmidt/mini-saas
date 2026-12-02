@@ -130,7 +130,7 @@ export function Combobox({
         id={listId}
         role='listbox'
         hidden={!expanded}
-        className='absolute inset-x-0 top-full z-40 mt-2 max-h-60 overflow-auto rounded-2xl border border-white/10 bg-night-900/95 p-1.5 shadow-float backdrop-blur-xl'
+        className='absolute inset-x-0 top-full z-40 mt-2 max-h-60 overflow-auto rounded-2xl border border-ink/10 bg-surface/95 p-1.5 shadow-float backdrop-blur-xl'
       >
         {filtered.map((option, index) => (
           <li
@@ -145,9 +145,9 @@ export function Combobox({
             }}
             onMouseEnter={() => setActiveIndex(index)}
             className={cn(
-              'flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl px-3 text-sm text-white/80',
-              index === activeIndex && 'bg-white/5 text-fg',
-              option.value === value && 'text-brand-300',
+              'flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl px-3 text-sm text-ink/80',
+              index === activeIndex && 'bg-ink/5 text-fg',
+              option.value === value && 'text-accent',
             )}
           >
             <span className='truncate'>{option.label}</span>

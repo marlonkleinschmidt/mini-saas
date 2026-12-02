@@ -37,17 +37,17 @@ export function DataTable<T>({
 }: DataTableProps<T>) {
   return (
     <div className={className}>
-      <div className='hidden overflow-x-auto rounded-2xl border border-white/[0.07] bg-white/[0.02] sm:block'>
+      <div className='hidden overflow-x-auto rounded-2xl border border-ink/[0.07] bg-ink/[0.02] sm:block'>
         <table className='w-full text-left text-sm'>
           <caption className='sr-only'>{caption}</caption>
           <thead>
-            <tr className='border-b border-white/[0.07]'>
+            <tr className='border-b border-ink/[0.07]'>
               {columns.map((column) => (
                 <th
                   key={column.key}
                   scope='col'
                   className={cn(
-                    'px-4 py-3 text-[11px] font-semibold tracking-[0.22em] whitespace-nowrap text-white/60 uppercase',
+                    'px-4 py-3 text-[11px] font-semibold tracking-[0.22em] whitespace-nowrap text-ink/60 uppercase',
                     column.className,
                   )}
                 >
@@ -56,11 +56,11 @@ export function DataTable<T>({
               ))}
             </tr>
           </thead>
-          <tbody className='divide-y divide-white/[0.06]'>
+          <tbody className='divide-y divide-ink/[0.06]'>
             {rows.map((row) => (
-              <tr key={rowKey(row)} className='transition-colors hover:bg-white/[0.03]'>
+              <tr key={rowKey(row)} className='transition-colors hover:bg-ink/[0.03]'>
                 {columns.map((column) => (
-                  <td key={column.key} className={cn('px-4 py-3 text-white/85', column.className)}>
+                  <td key={column.key} className={cn('px-4 py-3 text-ink/85', column.className)}>
                     {column.cell(row)}
                   </td>
                 ))}
@@ -72,10 +72,7 @@ export function DataTable<T>({
 
       <ul aria-label={caption} className='grid gap-3 sm:hidden'>
         {rows.map((row) => (
-          <li
-            key={rowKey(row)}
-            className='rounded-2xl border border-white/[0.06] bg-night-900/70 p-4'
-          >
+          <li key={rowKey(row)} className='rounded-2xl border border-ink/[0.06] bg-surface/70 p-4'>
             {renderCard ? (
               renderCard(row)
             ) : (
@@ -90,7 +87,7 @@ export function DataTable<T>({
                     >
                       {column.header}
                     </dt>
-                    <dd className='min-w-0 text-right text-sm text-white/85'>{column.cell(row)}</dd>
+                    <dd className='min-w-0 text-right text-sm text-ink/85'>{column.cell(row)}</dd>
                   </div>
                 ))}
               </dl>

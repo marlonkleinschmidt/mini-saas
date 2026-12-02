@@ -13,8 +13,8 @@ const variants = {
   primary:
     'bg-primary text-primary-foreground shadow-primary-rest hover:bg-primary-hover hover:shadow-primary',
   secondary:
-    'border border-white/15 bg-white/[0.03] text-fg backdrop-blur-sm hover:border-brand-400/60 hover:bg-white/[0.07] hover:text-brand-200',
-  ghost: 'text-fg-muted hover:bg-white/5 hover:text-fg',
+    'border border-ink/15 bg-ink/[0.03] text-fg backdrop-blur-sm hover:border-brand-400/60 hover:bg-ink/[0.07] hover:text-accent',
+  ghost: 'text-fg-muted hover:bg-ink/5 hover:text-fg',
   danger:
     'border border-danger/40 bg-danger/10 text-danger hover:border-danger/70 hover:bg-danger/15',
 } as const;

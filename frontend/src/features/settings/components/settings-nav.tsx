@@ -12,7 +12,7 @@ export function SettingsNav() {
   return (
     <nav
       aria-label='Configurações'
-      className='flex items-center gap-1 overflow-x-auto border-b border-white/[0.07] pb-2.5'
+      className='flex items-center gap-1 overflow-x-auto border-b border-ink/[0.07] pb-2.5'
     >
       {LINKS.map(({ to, label }) => (
         <NavLink
@@ -22,8 +22,8 @@ export function SettingsNav() {
             cn(
               'inline-flex min-h-9 items-center rounded-full px-3.5 py-1.5 text-[13px] font-medium whitespace-nowrap transition-all duration-300 outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-bg pointer-coarse:min-h-11',
               isActive
-                ? 'bg-brand-400 text-night-950'
-                : 'text-white/60 hover:bg-white/5 hover:text-white/85',
+                ? 'bg-brand-400 text-primary-foreground'
+                : 'text-ink/60 hover:bg-ink/5 hover:text-ink/85',
             )
           }
         >

@@ -66,9 +66,9 @@ const icons = {
 };
 
 const tileClasses = {
-  success: 'bg-brand-400/15 text-brand-300 ring-brand-400/30',
+  success: 'bg-brand-400/15 text-accent ring-brand-400/30',
   error: 'bg-danger/10 text-danger ring-danger/30',
-  info: 'bg-white/[0.06] text-white/80 ring-white/15',
+  info: 'bg-ink/[0.06] text-ink/80 ring-ink/15',
 };
 
 // Erros ficam mais tempo na tela; o usuário também pode fechar.
@@ -85,7 +85,7 @@ function ToastCard({ item }: { item: ToastItem }) {
     <li
       // Erros interrompem (alert); os demais entram pela região polite da lista.
       role={item.variant === 'error' ? 'alert' : undefined}
-      className='pointer-events-auto flex items-start gap-2.5 rounded-[1.15rem] border border-white/10 bg-night-900/95 px-3 py-2.5 shadow-float backdrop-blur-md transition-all duration-400 ease-expressive starting:translate-y-2 starting:opacity-0'
+      className='pointer-events-auto flex items-start gap-2.5 rounded-[1.15rem] border border-ink/10 bg-surface/95 px-3 py-2.5 shadow-float backdrop-blur-md transition-all duration-400 ease-expressive starting:translate-y-2 starting:opacity-0'
     >
       <span
         aria-hidden
@@ -108,7 +108,7 @@ function ToastCard({ item }: { item: ToastItem }) {
               item.action?.onClick();
               dismiss(item.id);
             }}
-            className='mt-1.5 -ml-1 inline-flex min-h-8 items-center rounded-full px-1 text-xs font-semibold text-brand-300 transition-colors hover:text-brand-200 focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none pointer-coarse:min-h-11'
+            className='mt-1.5 -ml-1 inline-flex min-h-8 items-center rounded-full px-1 text-xs font-semibold text-accent underline-offset-4 transition-colors hover:underline focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none pointer-coarse:min-h-11'
           >
             {item.action.label}
           </button>
@@ -118,7 +118,7 @@ function ToastCard({ item }: { item: ToastItem }) {
         type='button'
         aria-label='Fechar aviso'
         onClick={() => dismiss(item.id)}
-        className='flex size-8 shrink-0 items-center justify-center rounded-full text-white/60 transition-colors hover:bg-white/5 hover:text-fg pointer-coarse:size-11'
+        className='flex size-8 shrink-0 items-center justify-center rounded-full text-ink/60 transition-colors hover:bg-ink/5 hover:text-fg pointer-coarse:size-11'
       >
         <X className='size-4' />
       </button>

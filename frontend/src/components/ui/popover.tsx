@@ -47,7 +47,7 @@ export function Popover({ trigger, children, label, align = 'end', className }: 
         aria-label={label}
         hidden={!open}
         className={cn(
-          'absolute top-full z-40 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-white/10 bg-night-900/95 shadow-float backdrop-blur-xl',
+          'absolute top-full z-40 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-ink/10 bg-surface/95 shadow-float backdrop-blur-xl',
           align === 'end' ? 'right-0' : 'left-0',
           className,
         )}

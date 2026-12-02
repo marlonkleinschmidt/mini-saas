@@ -25,10 +25,8 @@ import type { ReactNode } from 'react';
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className='grid gap-1'>
-      <dt className='text-[11px] font-semibold tracking-[0.22em] text-white/60 uppercase'>
-        {label}
-      </dt>
-      <dd className='text-sm text-white/85'>{children}</dd>
+      <dt className='text-[11px] font-semibold tracking-[0.22em] text-ink/60 uppercase'>{label}</dt>
+      <dd className='text-sm text-ink/85'>{children}</dd>
     </div>
   );
 }
@@ -91,18 +89,18 @@ function ProductDetail({ product }: { product: ProductDTO }) {
               </Detail>
             </dl>
             <div className='grid gap-2'>
-              <h2 className='text-[11px] font-semibold tracking-[0.22em] text-white/60 uppercase'>
+              <h2 className='text-[11px] font-semibold tracking-[0.22em] text-ink/60 uppercase'>
                 Descrição
               </h2>
               {product.description ? (
-                <p className='text-[15px] leading-relaxed whitespace-pre-line text-white/85'>
+                <p className='text-[15px] leading-relaxed whitespace-pre-line text-ink/85'>
                   {product.description}
                 </p>
               ) : (
                 <p className='text-sm text-fg-muted'>Sem descrição.</p>
               )}
             </div>
-            <dl className='grid gap-5 border-t border-white/[0.08] pt-5 sm:grid-cols-2'>
+            <dl className='grid gap-5 border-t border-ink/[0.08] pt-5 sm:grid-cols-2'>
               <Detail label='Cadastrado em'>
                 {formatDateTime(product.createdAt)}
                 {product.createdBy && (

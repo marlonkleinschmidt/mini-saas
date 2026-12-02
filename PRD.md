@@ -1,6 +1,6 @@
 # PRD — Mini SaaS Multi-tenant de Catálogo com Agente de IA
 
-> **Product Requirements Document** · versão 1.0 · 2026-12-01
+> **Product Requirements Document** · versão 1.1 · 2026-12-02 (1.1: tema claro e landing page pública — D-28, D-29, RF-31, RF-32, §21.5, §22.4, Sprints 14 e 15)
 > Nome do sistema: **mini-saas** · Domínio de produção: **mini-saas.com.br**
 > Este documento é a fonte única de verdade para o desenvolvimento. Ele foi escrito para ser consumido tanto por pessoas quanto por agentes de IA de codificação: cada seção é autocontida, usa identificadores estáveis (RF-xx, RNF-xx, D-xx) e as sprints no final referenciam essas seções.
 
@@ -66,7 +66,8 @@ Uma plataforma SaaS **multi-tenant** onde cada empresa (tenant):
 ### 1.4 Fora de escopo (v1)
 - Testes automatizados (decisão explícita do projeto).
 - Cobrança/planos/billing.
-- Chat público para clientes finais sem login (o chat é usado por usuários autenticados do tenant).
+- Chat público para clientes finais sem login (o chat é usado por usuários autenticados do tenant). A demonstração do chat na landing page (§21.5) é roteirizada no cliente e não conversa com o agente.
+- Página de preços, planos, depoimentos e páginas legais na landing (não há billing na v1; a landing não exibe números, clientes ou depoimentos inventados).
 - Subdomínio por tenant (o certificado wildcard já prepara o terreno, mas a v1 usa o domínio raiz).
 - Multi-nó com storage compartilhado de media (v1 assume 1 nó Swarm; ver §26.6).
 
@@ -105,6 +106,8 @@ O prompt original contém alguns pontos conflitantes ou incompletos. As decisõe
 | D-25 | Rollout sem queda no Swarm | Validado num Swarm local: (1) **drenagem** — no SIGTERM a api (só em produção) e o web respondem 503 no health e seguem atendendo por 12 s antes de fechar, para o healthCheck do Traefik (10 s) tirar a réplica do balanceamento; `stop_grace_period` 45 s (api) e 30 s (web, via `docker/web/entrypoint-web.sh`); (2) `restart_policy.condition: any` — com `on-failure`, um container encerrado com 0 (SIGTERM após healthcheck unhealthy + graceful shutdown) fica `Complete` e não é recriado; (3) `hostname: mongodb` no serviço do Mongo — o Swarm só publica o task no DNS depois do healthcheck passar, e o healthcheck depende do `rs.initiate` com `mongodb:27017` resolvendo para o próprio container (deadlock na primeira subida); (4) `traefik:v3.6` — versões anteriores não negociam a API do Docker Engine 29+. |
 | D-26 | Ícone do sistema | Logo (`BrandMark`) e favicon usam o glifo `sports_and_outdoors` do Material Symbols Outlined (Apache 2.0) **embutido como SVG local** (path em `app/layouts/brand-mark.tsx` e `public/favicon.svg`), sobre o tile `brand-400` do DS. Não se carrega a fonte do Google Fonts: exigiria liberar `fonts.googleapis.com`/`fonts.gstatic.com` no CSP (§26.7) e uma requisição externa por página para um único ícone. |
 | D-27 | Índices após a revisão de desempenho (Sprint 13) | Medido com `explain()`/profiler e 10k produtos (migration `0007`, substitui as listas da §12 onde divergem): (1) **listagens terminam no `_id` do desempate** (D-21 estendida) — users `{ tenantId, createdAt: -1, _id: -1 }` e `{ tenantId, name: 1, _id: 1 }`, tenants `{ status, createdAt: -1, _id: -1 }` + `{ createdAt: -1, _id: -1 }`, invitations `{ tenantId, status, createdAt: -1, _id: -1 }`, notifications `{ tenantId, userId, readAt, createdAt: -1, _id: -1 }` e `{ tenantId, userId, createdAt: -1, _id: -1 }`, background_tasks `{ tenantId, userId, createdAt: -1, _id: -1 }`, conversations `{ tenantId, userId, lastMessageAt: -1, _id: -1 }`, e products ganha `{ tenantId, updatedAt: -1, _id: -1 }` (ordenação por `updatedAt` ordenava o catálogo inteiro em memória); (2) **jobs de manutenção consultam todos os tenants**, então seus índices não começam em `tenantId` (com o prefixo faziam COLLSCAN — o `chat.stuck-recovery` varria `chat_messages` a cada 5 min): `{ status, updatedAt }` em chat_messages e media_files e `{ status, finishedAt }` em background_tasks no lugar de `{ tenantId, status, updatedAt }`, mais `{ status, expiresAt }` em invitations e `{ revokedAt }` em refresh_tokens; (3) **busca de 1–2 caracteres** em produtos é o intervalo `[q, q + U+FFFF)` com a collation pt do índice de nome (usa os limites do índice; a regex `^q` com `i` examinava todos os produtos na contagem) e passa a ignorar também acentos no prefixo, como o `$text`. |
+| D-28 | Tema claro × design system dark-first | O DS só documenta o tema escuro (`color-scheme: dark`). O tema claro é uma **segunda camada semântica** (§22.4) montada **exclusivamente** com tokens do DS (`white`, `night-*`, `brand-*`, vermelho/âmbar do D-22) e misturas `color-mix(in oklab, …)` entre eles — nenhum valor de cor novo. A §22.4 é a referência normativa do tema claro; o `design-system.html` não é alterado (é a saída compilada da aplicação de referência). Pré-requisito: componentes e telas deixam de usar `white`/`night-*`/`text-brand-*` direto e passam a usar a camada semântica (com os novos `--ink` e `--accent`), com allowlist curta de exceções (§22.4). Preferência `system` (padrão) \| `light` \| `dark` guardada **por dispositivo** em `localStorage` (`mini-saas:theme`), sem persistência no servidor (nenhuma mudança de API ou banco); o tema resolvido vai para `data-theme` no `<html>` antes do primeiro paint por `public/theme-init.js` — script clássico externo, porque a CSP `script-src 'self'` (§26.7) bloqueia script inline e um hash na CSP quebraria a cada edição. Emails (§19), PDF (§20.1) e Bull Board não mudam. |
+| D-29 | Landing page em `/` | `/` deixa de ser só um redirecionamento: visitante anônimo vê a **landing page pública** (§21.5); usuário autenticado continua sendo levado a `/produtos` (ou `/plataforma`, superadmin sem tenant), então login, `?next=` (padrão `/`), links "Voltar ao início" e o `BrandMark` seguem funcionando sem mudança. Enquanto `GET /api/auth/me` carrega, a landing já é renderizada (o público dela é o visitante; o usuário logado pode vê-la por um instante antes do redirecionamento — preferível a atrasar o LCP de todo visitante). O chat do hero é uma **demonstração roteirizada no cliente**: sem chamada à api, sem LLM, sem campo de digitação real, montada com os mesmos componentes visuais do chat de verdade (extraídos de `chat-message.tsx`) para não divergir dele. Sem SSR/prerender (a v1 segue SPA; meta tags estáticas no `index.html` e `<title>` por página com o suporte nativo do React 19); sem dependência nova. |
 
 ---
 
@@ -184,6 +187,10 @@ journey
 - **RF-29** Script `npm run create-superadmin`.
 - **RF-30** Script `npm run seed` com dados fake pt-BR (≥ 3 empresas, ≥ 15 produtos cada, todos os papéis, conversas, notificações e datas distribuídas nos últimos 180 dias).
 
+### 4.7 Aparência e página pública
+- **RF-31** Temas **claro** e **escuro** em todas as telas (públicas, app, plataforma e landing). Seletor "Tema" com as opções Sistema / Claro / Escuro na topbar do `AppLayout` e do `PlatformLayout`, no cabeçalho do `PublicLayout` e no cabeçalho da landing. O padrão é "Sistema" (segue `prefers-color-scheme` e acompanha a mudança do sistema operacional sem recarregar); a escolha vale para o dispositivo, persiste entre visitas e sincroniza entre abas abertas (D-28).
+- **RF-32** Landing page pública em `/` (D-29) apresentando o produto e suas funcionalidades — catálogo, agente de IA, equipe e papéis, tarefas em segundo plano (importação CSV, PDF, resumo por IA), notificações em tempo real e isolamento por empresa —, com a **tela do chat em destaque no hero** (demonstração animada do agente respondendo com cards de produtos) e chamadas para `/cadastro` e `/entrar` (§21.5).
+
 ---
 
 ## 5. Requisitos não funcionais
@@ -204,6 +211,8 @@ journey
 | RNF-12 | Datas em UTC no MongoDB; exibição em `America/Sao_Paulo` com `date-fns`/`date-fns-tz`; toda a UI em pt-BR. |
 | RNF-13 | Logs estruturados (pino) com `requestId`, `tenantId`, `userId`; redação de `authorization`, `cookie`, `password`, `token`, `*.secret`. |
 | RNF-14 | Acessibilidade de tempo real: região `aria-live="polite"` para mensagens do chat e toasts. |
+| RNF-15 | Temas: os dois temas cumprem a RNF-03 (pares da §22.4 conferidos — texto ≥ 4.5:1, anel de foco e indicadores ≥ 3:1); trocar de tema é instantâneo, sem recarregar a página e sem animar a troca de cores; nenhum quadro no tema errado ao carregar (sem FOUC). |
+| RNF-16 | Landing (`vite build` servido pelo nginx ou `vite preview`, Lighthouse modo mobile, nos dois temas): Performance ≥ 90, Acessibilidade ≥ 95, Boas práticas ≥ 95, SEO ≥ 90; CLS < 0,1 (a demonstração do chat tem altura fixa); chunk da rota ≤ 25 kB gzip; nenhuma conexão Socket.IO e nenhuma requisição à api além de `GET /api/auth/me` (e o refresh/CSRF que ele já dispara hoje). |
 
 ---
 
@@ -447,16 +456,22 @@ mini-saas/
     ├── package.json             # name: @mini-saas/frontend
     ├── tsconfig.json
     ├── vite.config.ts           # build.emptyOutDir: true; proxy /api e /socket.io em dev
-    ├── index.html               # lang="pt-BR"
+    ├── index.html               # lang="pt-BR"; carrega /theme-init.js no <head> (§22.4); meta tags da landing (§21.5)
+    ├── public/
+    │   ├── favicon.svg
+    │   ├── theme-init.js        # aplica data-theme antes do primeiro paint (D-28)
+    │   ├── robots.txt           # §21.5
+    │   └── sitemap.xml          # §21.5 (só `/`)
     └── src/
         ├── main.tsx
         ├── app/
         │   ├── router.tsx       # rotas com React.lazy (code splitting)
         │   ├── providers.tsx    # QueryClient, Auth, Socket, Toaster
-        │   └── layouts/         # PublicLayout, AppLayout (sidebar/topbar), PlatformLayout
+        │   ├── pages/           # HomeRoute (landing × redirect, D-29), NotFound, RouteError
+        │   └── layouts/         # PublicLayout, AppLayout (sidebar/topbar), PlatformLayout, ThemeMenu
         ├── components/ui/       # Button, Input, Textarea, Select, Card, Badge, Dialog, Drawer, Dropdown, Table, Pagination, Skeleton, EmptyState, ErrorState, Toast, Avatar, Tooltip, Spinner, FileDropzone, PriceInput, ConfirmDialog
-        ├── lib/                 # api (axios + interceptors), socket, query-client, format (datas/moeda), cn
-        ├── styles/              # globals.css (Tailwind v4 @theme com tokens do DS)
+        ├── lib/                 # api (axios + interceptors), socket, query-client, format (datas/moeda), cn, theme (preferência de tema)
+        ├── styles/              # globals.css (Tailwind v4 @theme com tokens do DS + camadas semânticas escura e clara)
         └── features/
             ├── auth/            # pages, components, hooks, api
             ├── products/
@@ -465,7 +480,8 @@ mini-saas/
             ├── tasks/
             ├── team/
             ├── settings/
-            └── platform/
+            ├── platform/
+            └── landing/         # página pública (§21.5): seções, demonstração do chat, conteúdo estático
 ```
 
 ### 8.1 Scripts npm da raiz
@@ -1373,7 +1389,7 @@ Todas as páginas são carregadas com `React.lazy` (code splitting por rota) den
 | `/esqueci-senha` | Solicitar recuperação | público | PublicLayout |
 | `/redefinir-senha?token=` | Nova senha | público | PublicLayout |
 | `/convite?token=` | Aceitar convite (mostra empresa e papel) | público | PublicLayout |
-| `/` | Redireciona para `/produtos` (ou `/plataforma` se superadmin sem tenant) | autenticado | — |
+| `/` | **Landing page** (§21.5) para visitante anônimo; autenticado é redirecionado para `/produtos` (ou `/plataforma` se superadmin sem tenant) (D-29) | público | própria (cabeçalho e rodapé da landing) |
 | `/produtos` | Dashboard: listagem de produtos | todos os papéis | AppLayout |
 | `/produtos/novo` | Formulário de criação | owner, admin | AppLayout |
 | `/produtos/:id` | Detalhe do produto | todos | AppLayout |
@@ -1392,12 +1408,14 @@ Todas as páginas são carregadas com `React.lazy` (code splitting por rota) den
 Guardas: `RequireAuth` (consulta `useMe()`; enquanto carrega mostra skeleton), `RequirePermission(permission)` (esconde/bloqueia; acesso direto por URL mostra tela "Sem permissão"). A autorização real é sempre do backend.
 
 ### 21.2 Layout
-- **AppLayout**: sidebar fixa ≥ 1024 px (logo, Produtos, Chat, Tarefas, Equipe*, Configurações), topbar com busca rápida de produtos, sino de notificações (badge com não lidas), menu do usuário (nome, empresa, papel, sair). < 1024 px: sidebar vira drawer acionado por botão hambúrguer; < 640 px: tabelas viram lista de cards.
-- **PlatformLayout**: variante simplificada para superadmin.
+- **AppLayout**: sidebar fixa ≥ 1024 px (logo, Produtos, Chat, Tarefas, Equipe*, Configurações), topbar com busca rápida de produtos, seletor de tema (`ThemeMenu`, RF-31), sino de notificações (badge com não lidas), menu do usuário (nome, empresa, papel, sair). < 1024 px: sidebar vira drawer acionado por botão hambúrguer; < 640 px: tabelas viram lista de cards.
+- **PlatformLayout**: variante simplificada para superadmin (com `ThemeMenu` na topbar).
+- **PublicLayout**: cabeçalho com `BrandMark` (link para `/`, isto é, a landing) e `ThemeMenu` à direita.
+- **`ThemeMenu`** (`app/layouts/theme-menu.tsx`): `IconButton` com o ícone do tema em uso (`Sun`/`Moon`; `Monitor` quando a preferência é "Sistema"), `aria-label="Tema: {opção atual}"`, abrindo um `Dropdown` com três itens de escolha única — "Sistema", "Claro", "Escuro" — com `role="menuitemradio"` e `aria-checked` (o `DropdownItem` ganha `checked?: boolean`, que troca o papel do item e mostra o ícone `Check`).
 
 ### 21.3 Telas — requisitos de UI/UX
 **Login / Cadastro / Recuperação / Convite**
-- Card central sobre o fundo `night` com elementos decorativos do DS (orbs com `animate-orb-breathe`); campos com label visível; mostrar/ocultar senha; erros por campo vindos do Zod (cliente) e do backend (`details`); botão com spinner e desabilitado durante o envio; foco automático no primeiro campo; link entre as telas.
+- Card central sobre o fundo `--bg` (`night-950` no escuro, §22.4 no claro) com elementos decorativos do DS (orbs com `animate-orb-breathe`); campos com label visível; mostrar/ocultar senha; erros por campo vindos do Zod (cliente) e do backend (`details`); botão com spinner e desabilitado durante o envio; foco automático no primeiro campo; link entre as telas.
 - Cadastro: nome da empresa, seu nome, email, senha + indicador de força.
 
 **Produtos (Dashboard)**
@@ -1444,6 +1462,56 @@ Guardas: `RequireAuth` (consulta `useMe()`; enquanto carrega mostra skeleton), `
 - **Erros de formulário**: `applyApiErrors(form, error)` mapeia `details` do backend para `setError` do RHF.
 - **Acessibilidade**: componentes de UI com roles/ARIA corretos (Dialog com focus trap e `Esc`, Dropdown navegável por setas), alvos de toque ≥ 44 px, `prefers-reduced-motion` desativa animações decorativas.
 - **Build**: `vite build` com `build.emptyOutDir: true` e script `"build": "rm -rf dist && tsc -b && vite build"` (usar `rimraf` ou `node -e` para compatibilidade com Windows); `manualChunks` para separar `react`, `@tanstack`, `socket.io-client`.
+- **Tema** (`lib/theme.ts`, D-28, §22.4): `type ThemePreference = 'system' | 'light' | 'dark'`; `THEME_STORAGE_KEY = 'mini-saas:theme'` (a mesma chave do `public/theme-init.js`, com comentário cruzado nos dois arquivos); `useTheme()` → `{ preference, resolved: 'light' | 'dark', setPreference }` com `useSyncExternalStore`, assinando `matchMedia('(prefers-color-scheme: light)')` (mudança do sistema com preferência "Sistema") e o evento `storage` (outras abas). `setPreference` grava no `localStorage` (em `try/catch`: com armazenamento bloqueado vale "Sistema", sem erro), aplica `data-theme` e `style.colorScheme` no `<html>`, atualiza `<meta name="theme-color">` e, durante a troca, põe `data-theme-switching` no `<html>` por um quadro (`requestAnimationFrame` duplo) para que as `transition-colors` dos componentes não animem a troca (RNF-15). Nenhum componente lê `prefers-color-scheme` ou `data-theme` por conta própria: CSS usa a camada semântica, e o JS (raro: ex. cores de um `<canvas>`) usa `useTheme().resolved`.
+
+### 21.5 Landing page pública (`/`, RF-32, D-29)
+
+**Objetivo**: explicar em uma página o que o produto faz e levar o visitante a criar a conta da empresa. O chat é o diferencial e aparece no hero. Todo o texto é em pt-BR e descreve **só o que o sistema faz de verdade** (cada card de funcionalidade aponta para os RF da §4). Não há preços, números de clientes, logos de terceiros nem depoimentos (§1.4).
+
+**Roteamento e sessão**
+- Rota índice de nível superior, fora de `RequireAuth`: `{ index: true, element: <HomeRoute /> }` (`app/pages/home-route.tsx`, substitui `home-redirect.tsx`). `HomeRoute`: com `me` → `<Navigate replace>` para `/produtos` (ou `/plataforma` sem tenant), a mesma regra do `HomeRedirect` atual; sem `me` **ou enquanto `isLoading`** → `<LandingPage />` (lazy, com `Suspense` de fallback vazio sobre `bg-bg`, sem skeleton: o hero é leve e um skeleton piscaria). Erro do `/me` (rede) → mostra a landing (a página é pública).
+- A landing não usa `PublicLayout` (que centraliza um card); ela tem cabeçalho e rodapé próprios. `SkipLink` + `<main id="conteudo">` como nos layouts.
+- Nenhum hook de dados de feature (produtos, chat, notificações) é importado pela landing; o `SocketProvider` já só conecta autenticado.
+
+**Estrutura de arquivos** (`features/landing/`): `pages/landing-page.tsx` (compõe as seções e define `<title>`), `components/` (`landing-header`, `hero`, `chat-showcase`, `feature-grid`, `how-it-works`, `agent-flow`, `faq`, `final-cta`, `landing-footer`), `content.ts` (textos dos cards, passos, FAQ e o roteiro da demonstração, tipados) e `hooks/` (`use-reveal`, `use-showcase-script`). Nada é exportado para outras features.
+
+**Seções, em ordem** (padrões de layout do DS, §"Layout": container `mx-auto w-full max-w-6xl px-5 sm:px-8`; seção `py-20 sm:py-28` com divisor `border-t` em `ink/5` e `glow-section` no topo; cabeçalho de seção `max-w-2xl` com eyebrow em caixa alta `text-[11px] tracking-[0.28em] text-accent`, título, descrição `mt-5` e conteúdo `mt-14`; grid de cards `grid gap-4 sm:grid-cols-2 lg:grid-cols-3`)
+
+1. **Cabeçalho** (padrão "Header" do DS): pílula `fixed top-4 sm:top-5 h-14 rounded-full` com vidro (`bg-surface/80 backdrop-blur-xl border border-line`), `BrandMark`; links âncora ≥ 1024 px ("Funcionalidades", "Como funciona", "Agente de IA", "Perguntas"); à direita `ThemeMenu`, "Entrar" (botão `ghost`, `/entrar`) e "Criar conta" (`primary` `sm`, `/cadastro`; oculto < 640 px, onde fica no menu). < 1024 px: botão "Abrir menu" (`aria-expanded`, `aria-controls`) abre o painel do DS logo abaixo da pílula com os links e os dois CTAs; fecha com `Esc`, clique fora (`useDismiss`), clique num link e ao passar de 1024 px; o foco volta ao botão ao fechar. `scroll-padding-top: 6.5rem` no `<html>` para as âncoras não ficarem sob o cabeçalho; `scroll-behavior: smooth` só com `prefers-reduced-motion: no-preference`.
+2. **Hero** (padrão `#shell` do DS: `pt-32 sm:pt-40 lg:pt-44`, `glow-radial` + glow `animate-pulse-glow` + degradê para `--bg` no fundo; grid `lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]`): à esquerda eyebrow "Catálogo + agente de IA", `<h1>` (sugestão: "Seu catálogo respondendo às perguntas da equipe"), parágrafo (sugestão: "Cadastre seus produtos, convide sua equipe e deixe um agente de IA responder sobre preços, categorias e disponibilidade consultando os dados reais da sua empresa."), CTAs "Criar conta da empresa" (`primary` `lg` → `/cadastro`) e "Ver funcionalidades" (`secondary` → `#funcionalidades`) e uma linha de apoio ("Sua equipe entra por convite, com papéis e permissões."). À direita a **demonstração do chat** (abaixo). < 1024 px o hero empilha: texto e depois a demonstração.
+3. **Funcionalidades** (`#funcionalidades`): 6 cards (`Card` com ícone `lucide-react` num tile `bg-brand-400/10 text-accent`, título e texto curto):
+   - Catálogo organizado — busca, filtros por categoria, preço e status, imagens, SKU e estoque (RF-11 a RF-14).
+   - Agente de IA que consulta o catálogo — respostas em tempo real com cards dos produtos citados, histórico e memória por conversa (RF-18 a RF-22).
+   - Equipe com papéis — dono, administrador e membro; convites por email; quem consulta não altera (RF-06, RF-09, RF-15).
+   - Importação e relatórios em segundo plano — planilha CSV, PDF do catálogo e resumo por IA sem travar a tela (RF-16, RF-17, RF-23).
+   - Notificações em tempo real — aviso quando cada tarefa termina, central de notificações (RF-24 a RF-26).
+   - Dados isolados por empresa — cada empresa só enxerga os próprios produtos, inclusive pelo agente; sessões protegidas (OBJ-1, RNF-02).
+4. **Como funciona** (`#como-funciona`): 3 passos numerados em linha ≥ 1024 px e empilhados abaixo — "Crie a conta da empresa" → "Cadastre ou importe seus produtos" → "Sua equipe pergunta ao agente".
+5. **Agente de IA** (`#agente`): texto à esquerda ("O agente não inventa preço: cada resposta sobre produtos vem de uma consulta ao catálogo da sua empresa. Se não encontrar, ele diz que não encontrou.", OBJ-2) e, à direita, o diagrama de fluxo do DS (§"Motion": linhas SVG com `animate-flow-dash` e gradiente `flow-grad`): "Pergunta" → "Busca no catálogo" → "Resposta com produtos". SVG com `role="img"` e `aria-label` descrevendo o fluxo.
+6. **Perguntas frequentes** (`#perguntas`): acordeão do DS (§"Componentes", `ds-faq-*`): `<h3><button aria-expanded aria-controls>` + painel com `grid-rows-[0fr→1fr]` e o ícone `+` que gira 45°; vários podem ficar abertos; o primeiro começa aberto. Perguntas (respostas fiéis ao sistema): "O agente pode inventar preços ou produtos?"; "Outras empresas conseguem ver meus produtos?"; "Como minha equipe entra?" (convite por email com papel, link válido por 7 dias); "Posso trazer meu catálogo de uma planilha?" (CSV com modelo para baixar, até 10.000 linhas, erros mostrados por linha); "Quem pode alterar o catálogo?" (dono e administradores; membros consultam e usam o chat); "Funciona no celular?" (sim, de 320 px em diante, nos temas claro e escuro).
+7. **CTA final**: bloco `surface-cta` `rounded-[28px]` com título ("Comece pelo seu catálogo"), uma frase e os botões "Criar conta da empresa" e "Entrar".
+8. **Rodapé**: `BrandMark`, links das âncoras, "Entrar", "Criar conta" e "© {ano atual} {APP_NAME}". Sem links para páginas que não existem.
+
+**Demonstração do chat no hero** (`chat-showcase.tsx`, peça central da página)
+- **Mesma aparência do chat real**: antes de criar a demonstração, extrair de `features/chat/components/chat-message.tsx` as partes puramente visuais para `features/chat/components/chat-bubbles.tsx` — `UserBubble`, `AssistantBubble` (avatar, contêiner e indicador de etapa com os rótulos "Pensando...", "Consultando produtos...", "Escrevendo...") e `ProductCardList` (com `linkProducts?: boolean`; sem ele os cards são `div`, não `Link`) — e fazer o `ChatMessage` usá-las sem mudar comportamento. Esses componentes não importam hooks, api nem stores. A demonstração reusa também `Markdown`, `Badge`, `ProductImage` (com `image: null` → fallback, sem requisição) e `formatBRL`.
+- **Moldura**: "janela" do DS (cartão `rounded-[28px]` com barra superior com os três pontos vermelho/âmbar/brand do DS, título "Chat · Loja Exemplo" e o botão de pausa); área de mensagens com **altura fixa** (`h-[26rem] sm:h-[28rem]`, conteúdo ancorado embaixo com `overflow-hidden`, sem mudar o layout da página — CLS) e um compositor falso no rodapé (um `div` que imita o `ChatComposer`: mostra o texto sendo digitado e o botão de enviar, sem `input`/`textarea` real).
+- **Roteiro** (`content.ts`, dados tipados como `ProductSummaryDTO` do `@mini-saas/shared` para quebrar no typecheck se o contrato mudar): três cenas que reproduzem as sugestões do chat real (§21.3) com produtos **fictícios e genéricos** de uma "Loja Exemplo" (sem marcas reais):
+  1. "Quais produtos custam menos de R$ 100?" → resposta curta em Markdown (lista com 3 itens e preços) + 3 cards.
+  2. "Quais categorias vocês têm?" → lista de categorias com a quantidade de produtos ativos.
+  3. "Qual o produto mais caro?" → uma frase + 1 card.
+  Cada cena: o texto é digitado no compositor (~35 ms/caractere) → vira bolha do usuário → bolha do assistente em "Pensando..." (~700 ms) → "Consultando produtos..." (~1,2 s) → "Escrevendo..." com o texto entrando palavra a palavra (~40 ms/palavra) → cards surgem (`reveal`) → pausa de 5 s → próxima cena (a lista é limpa entre cenas; depois da terceira volta à primeira). Timers num único `use-showcase-script` (máquina de estados com `setTimeout` encadeado, limpo no unmount).
+- **Movimento e acessibilidade** (WCAG 2.2.2 e §21.4): o botão "Pausar demonstração"/"Reproduzir demonstração" (`IconButton` com `aria-pressed`) fica **fora** da região `aria-hidden`; a animação também pausa com a página oculta (`visibilitychange`) e fora da viewport (`IntersectionObserver`) e retoma ao voltar. Com `prefers-reduced-motion: reduce` mostra o estado final da cena 1, sem digitação nem troca de cena (botão oculto). A janela é um `<figure>` com `<figcaption className="sr-only">` descrevendo a cena ("Demonstração: uma pessoa da equipe pergunta quais produtos custam menos de R$ 100 e o agente responde com três produtos do catálogo, com preço e categoria."); o conteúdo animado é `aria-hidden` e nada dentro dele recebe foco.
+- **Elementos flutuantes** (≥ 1024 px, `aria-hidden`, padrão do hero do DS com `animate-float`/`animate-float-slow`): 2–3 pílulas em volta da janela — "Dados reais do catálogo", "Só produtos da sua empresa", "Resposta em tempo real". Ocultas abaixo de 1024 px (sem overflow horizontal em 320 px).
+
+**Movimento de entrada**: classe `.reveal` do DS (opacidade + `translateY(26px)`, 0,75 s `--ease-expressive`, `data-visible="true"` ao entrar na viewport) transposta para `globals.css`; `use-reveal` usa um único `IntersectionObserver` por página e desliga a observação depois de revelar. Com `prefers-reduced-motion` o conteúdo já aparece visível (regra do DS).
+
+**SEO e metadados** (sem SSR, D-29)
+- `index.html`: `<title>` padrão "Mini SaaS — Catálogo de produtos com agente de IA", `meta description` com a proposta, Open Graph (`og:type=website`, `og:site_name`, `og:title`, `og:description`, `og:locale=pt_BR`) e `twitter:card=summary`. Sem `canonical`/`og:url` estáticos (o mesmo `index.html` serve todas as rotas).
+- `LandingPage` declara `<title>` com o suporte nativo do React 19 (as demais telas mantêm o título padrão).
+- Um único `<h1>` (hero); títulos de seção `<h2>`, de card `<h3>`; landmarks `header`/`nav`/`main`/`footer`.
+- `public/robots.txt` (`User-agent: *`, `Allow: /`, `Disallow: /api/`, `Sitemap: https://mini-saas.com.br/sitemap.xml`) e `public/sitemap.xml` só com `https://mini-saas.com.br/` (domínio fixo, D-09). O nginx já serve arquivos da raiz por `location /` com `no-cache` (§26.7); a CSP não muda.
+
+**Responsividade**: 320, 375, 768, 1024, 1440 e 1920 px sem overflow horizontal; alvos de toque ≥ 44 px; nos dois temas (§22.4) — a landing não tem visual "só escuro".
 
 ---
 
@@ -1469,12 +1537,63 @@ Fonte da verdade: **`design_system/design-system.html`**. Qualquer cor, raio, so
 - `frontend/src/styles/globals.css`:
   - `@import 'tailwindcss';` + `@theme { ...tokens idênticos ao DS... }` (mesmos nomes `--color-brand-*`, `--color-night-*`, `--radius-*`, `--animate-*` + `@keyframes`).
   - Camada semântica em `:root` usada pelos componentes: `--bg: var(--color-night-950)`, `--surface: var(--color-night-900)`, `--surface-raised: var(--color-night-850)`, `--border: var(--color-night-800)`, `--primary: var(--color-brand-500)`, `--primary-hover: var(--color-brand-400)`, `--primary-foreground: var(--color-white)`, `--text`, `--text-muted`, `--focus-ring: var(--color-brand-300)`, `--danger`, `--warning`, `--success` (estes três a partir do DS).
-- Tema escuro é o padrão (o DS é dark-first). `body` com `background: var(--bg)` e `color: var(--text)`.
+- Tema escuro é o padrão do DS (dark-first) e vale quando não há `data-theme` ou ele é `dark`; o tema claro (D-28) é a camada da §22.4 aplicada com `data-theme="light"`. `body` com `background: var(--bg)` e `color: var(--text)`.
 - Contraste: validar pares texto/fundo (ex.: texto primário sobre `night-950`, `brand-500` sobre `night-900`) com ferramenta de contraste; ajustar para o token mais claro do DS quando < 4.5:1 (ex.: usar `brand-300` para links sobre fundo escuro).
 
 ### 22.3 Componentes (`frontend/src/components/ui`)
 Cada componente espelha uma seção do design system, com variantes por props e `className` composável (`cn()` = `clsx` + `tailwind-merge`):
 `Button` (primary/secondary/ghost/danger; sm/md/lg; `loading`), `IconButton`, `Input`, `Textarea`, `Select`, `Combobox`, `Checkbox`, `Switch`, `PriceInput`, `FormField` (label + erro + hint), `Card`, `Badge` (status/categoria), `Avatar`, `Table` (+ versão card mobile), `Pagination`, `Tabs`, `Dialog`, `ConfirmDialog`, `Drawer`, `Dropdown`, `Popover`, `Tooltip`, `Toast`/`Toaster`, `Skeleton`, `Spinner`, `ProgressBar`, `EmptyState`, `ErrorState`, `FileDropzone`, `PageHeader`, `GlowOrb` (decorativo).
+
+### 22.4 Tema claro (D-28)
+
+Extensão normativa do DS: o tema claro usa **somente** tokens do `@theme` (§22.1) e misturas `color-mix(in oklab, …)` entre eles. Contrastes calculados (WCAG 2.x, sRGB) sobre o `--bg` claro; recalcular e atualizar esta tabela se algum valor mudar.
+
+**Camada semântica** — `:root` (escuro) e `:root[data-theme='light']` (claro) em `globals.css`, expostas por `@theme inline` como hoje:
+
+| Variável | Utilitário | Escuro (atual) | Claro | Contraste no claro |
+|---|---|---|---|---|
+| `--bg` | `bg-bg` | `night-950` | `color-mix(brand-200 10%, white)` ≈ `#f5fcfb` | — |
+| `--surface` | `bg-surface` | `night-900` | `white` | — |
+| `--surface-raised` | `bg-surface-raised` | `night-850` | `white` (separado por borda + sombra) | — |
+| `--ink` (**novo**) | `*-ink/{alfa}` | `white` | `night-950` | base de sobreposições, bordas e textos com alfa |
+| `--border` | `border-line` | `white` 8% | `night-950` 10% | — |
+| `--border-strong` | `border-line-strong` | `white` 15% | `night-950` 18% | — |
+| `--text` | `text-fg` | `white` | `night-950` | 18,8:1 |
+| `--text-muted` | `text-fg-muted` | `white` 60% | `night-950` 65% | 7,3:1 |
+| `--accent` (**novo**) | `text-accent` | `brand-300` | `brand-700` | 8,9:1 (6,0:1 sobre `brand-400/10`) |
+| `--primary` | `bg-primary` | `brand-400` | `brand-400` | 3,5:1 contra o fundo |
+| `--primary-hover` | `bg-primary-hover` | `brand-300` | `brand-300` | — |
+| `--primary-foreground` | `text-primary-foreground` | `night-950` | `night-950` | 5,3:1 sobre `brand-400` |
+| `--focus-ring` | `ring-focus` | `brand-400` | `brand-600` | 6,5:1 |
+| `--danger` | `text-danger` | `#ff5f57` | `color-mix(red 65%, night-950)` ≈ `#a0433c` | 6,0:1 |
+| `--warning` | `text-warning` | `#f5b44c` | `color-mix(amber 60%, night-950)` ≈ `#8c6b35` | 4,7:1 |
+| `--success` | `text-success` | `brand-300` | `brand-700` | 8,9:1 |
+
+- **Textos com alfa** (`text-ink/70`…`/85`, hierarquias intermediárias): no claro `night-950` ≥ 70% fica ≥ 9:1. Abaixo de 60% só para texto desabilitado/placeholder (isento do AA, igual ao escuro).
+- **Sombras**: as do DS são pretas a 75–95% (feitas para o fundo escuro). No claro, mesma geometria com `night-950` a 8–18% de alfa (`float`, `pill`, `card`, `panel`, `avatar`); as sombras teal (`glow`, `card-hover`, `primary*`, `halo`) não mudam. Implementar redefinindo as variáveis `--shadow-*` em `:root[data-theme='light']` e **conferir no CSS gerado** que o utilitário lê a variável (se o Tailwind embutir o valor, declarar as sombras por `@theme inline` apontando para variáveis da camada semântica).
+- **Decorativos**: `glow-radial`, `glow-section`, `GlowOrb` e o glow do hero com opacidade menor no claro (os gradientes teal sobre fundo claro ficam fortes); `surface-cta` usa `--bg` no lugar de `night-950` e `brand-200` no lugar de `brand-700` na mistura. Para isso existe a variante `@custom-variant light (&:where([data-theme=light], [data-theme=light] *));`, permitida **só** em elementos decorativos e nas exceções abaixo. Componentes usam a camada semântica.
+- **Base** (`@layer base`): `color-scheme: light` com `data-theme="light"`; `scrollbar-color: brand-600 var(--bg)`; `dialog::backdrop` com `night-950` 35% (75% no escuro); `::selection` igual nos dois temas (`brand-400` + `night-950`); `[data-theme-switching] * { transition: none !important }` (RNF-15).
+- **`<meta name="theme-color">`**: `#080D0D` no escuro e `#f5fcfb` no claro (atualizada pelo `theme-init.js` e pelo `lib/theme.ts`); `<meta name="color-scheme" content="dark light">`.
+- **`public/theme-init.js`** (script clássico, síncrono, primeiro item do `<head>`, sem `type="module"`): lê `localStorage['mini-saas:theme']` em `try/catch`, resolve "Sistema" com `matchMedia('(prefers-color-scheme: light)')`, aplica `data-theme`, `style.colorScheme` e a `theme-color`. Sem dependências e sem ES modules; fica em ~15 linhas.
+
+**Migração dos usos diretos de cor** (pré-requisito, sem mudança visual no escuro): hoje há ~280 classes com `white`, `night-*` e `text-brand-*` em ~50 arquivos de `components/ui`, `app/layouts` e `features`. Substituições, **mantendo o mesmo alfa** (no escuro `--ink` = `white`, então o resultado é idêntico):
+
+| Hoje | Passa a ser |
+|---|---|
+| `text-white` | `text-fg` |
+| `text-white/{n}`, `bg-white/{n}`, `border-white/{n}`, `ring-white/{n}`, `divide-white/{n}` (inclusive `[0.03]` etc.) | `*-ink/{n}` |
+| `bg-night-950/{n}` | `bg-bg/{n}` |
+| `bg-night-900/{n}`, `ring-night-900` | `bg-surface/{n}`, `ring-surface` |
+| `bg-night-850`, `bg-night-800/{n}` | `bg-surface-raised`, `bg-surface-raised/{n}` |
+| `text-brand-200`/`-300`/`-400` (links, preços, ícones de destaque, eyebrows) | `text-accent` |
+| `text-night-950` sobre `bg-brand-400`/`bg-primary` | `text-primary-foreground` |
+| `bg-red`, `text-red`, `*-amber` | `bg-danger`, `text-danger`, `*-warning` |
+
+Continuam permitidos nos dois temas: tons de `brand-400` com alfa (`bg-brand-400/10`, `border-brand-400/40`, `ring-brand-400/20`…), `bg-brand-400` sólido em indicadores/realces e os degradês `from-brand-*`/`to-brand-*`, que funcionam sobre fundo claro e escuro. **Exceções** que mantêm cores fixas (com comentário no código): tile do `BrandMark` e `favicon.svg` (`brand-400` + `night-950`), cores do `GlowOrb`, os três pontos da "janela" da landing (§21.5) e o botão branco do `Switch` (que no claro ganha borda `ink/15` para não sumir sobre o trilho). Gate após a migração — só esses arquivos podem aparecer:
+
+```bash
+rg -n "\b(bg|text|border|ring|divide|outline|fill|stroke|placeholder|from|via|to|shadow)-(white|night-[0-9]+|red|amber)\b|\btext-brand-[0-9]+" frontend/src --glob '!styles/globals.css'
+```
 
 ---
 
@@ -2885,6 +3004,41 @@ Procedimento documentado em `docs/backup-restore.md`: (1) escolher o backup, (2)
 - [x] Atualizar `docs/` e esta PRD com qualquer decisão tomada durante a implementação (nova linha na §2).
 > Desvios da Sprint 13: índices revistos em D-27 (migration `0007`, ida e volta testadas). Segurança: todas as rotas fora das públicas de `/api/auth` e de `/api/health*` têm `authenticate` + `authorize`; todo `runAsPlatform`/`platform: true` tem comentário e cai nos casos da §10.3; não há `$lookup`; as respostas saem por mapeadores de DTO, sem hashes, `tokenVersion`, `storageKey`, `jobId` ou `checkpointId`. **Corrigidos dois vazamentos**: o log de acesso do pino-http gravava o token do convite (path de `GET /api/auth/invitations/:token`) e a assinatura `sig` das URLs de media — o serializer de `req` agora mascara a URL e não registra `query`/`params`; os jobs de email guardam os links de convite e de redefinição com o token e o Bull Board os mostrava ao superadmin (bastava abrir o link para entrar na conta de qualquer usuário) — o adapter de cada fila usa `setFormatter('data')` e exibe `token=[redacted]`. O risco anotado na Sprint 10 também foi resolvido: o `tasks.prune` marca como `orphan` o PDF das tarefas que apaga (o `media.orphans-cleanup` o remove do disco 24 h depois). Desempenho (10.019 produtos importados pelo próprio CSV, profiler do Mongo): nenhuma listagem com COLLSCAN; após a `0007` só a busca `$text` e a combinação filtro de preço/prefixo + ordenação por data ordenam em memória, limitadas aos resultados do filtro; p95 via HTTP de 22–84 ms (listagem, página 400, nome, categoria + preço, `$text`, prefixo, categorias), abaixo dos 200 ms da RNF-05; chunks do frontend: todas as rotas são `lazy`, a maior página tem 8 kB gzip e o carregamento inicial soma ~207 kB gzip (React 99 kB, o chunk automático `form` com axios/date-fns/tailwind-merge/lucide 55 kB, socket 15 kB) — nada a cortar sem trocar de biblioteca. UX: todas as telas com consulta têm skeleton/vazio/erro, textos todos em pt-BR, foco visível por teclado (login feito só com teclado no Playwright) e nenhuma animação ativa com `prefers-reduced-motion: reduce`; a rolagem suave do botão "Ir para o fim" do chat (feita por JS, fora do alcance do CSS) agora respeita a preferência. Resiliência (compose de dev, que não tem `restart` — no Swarm vale o `restart_policy`): worker morto com `docker kill` aos 10% de uma importação de 10k linhas e iniciado de novo → o BullMQ reassumiu o job travado e ele concluiu com 10.000 atualizados e nenhum duplicado; reiniciar `redis_queue`, `redis_cache` e `mongodb` → `/api/health/ready` volta a 200 em 2–9 s sem reiniciar a api, e um PDF disparado em seguida concluiu com o toast em tempo real (worker, Pub/Sub e Socket.IO reconectados sozinhos). Não alterado: `GET /api/auth/invitations/:token` segue sem rate limit (o token tem 256 bits, a §11.8 não lista a rota) e a ordenação de usuários por `lastLoginAt` não tem índice (equipes pequenas).
 
+> **Sprints 14 e 15 (versão 1.1).** Só frontend: sem mudança de backend, API, banco, filas ou infraestrutura. Não dependem das pendências da Sprint 12 (VPS, domínio e Cloudflare), então podem ser feitas antes delas; entre si seguem a ordem (a landing já nasce usando a camada semântica nos dois temas). Agente indicado: `frontend-engineer`; ao fim de cada uma, `tenant-security-reviewer` para o gate.
+
+### Sprint 14 — Tema claro
+Ler antes: D-13, D-22, D-26, D-28, RF-31, RNF-03, RNF-15, §21.2, §21.4 (Tema), §22 inteira (principalmente §22.4) e o `<style>` do `design_system/design-system.html`.
+
+*Fase A — camada semântica completa (o tema escuro não muda visualmente)*
+- [x] Antes de mexer: capturar screenshots de referência do tema escuro (Playwright, 375 e 1440 px) das telas listadas na verificação abaixo, com o seed (`npm run seed -- --reset`).
+- [x] `globals.css`: novas variáveis `--ink` e `--accent` em `:root` e utilitários `ink` e `accent` no `@theme inline`; `bg-bg` disponível para fundos com alfa (§22.4).
+- [x] Migrar `components/ui` pela tabela de substituições da §22.4, mantendo o mesmo alfa de cada classe.
+- [x] Migrar `app/layouts`, `app/pages` e todas as `features` da mesma forma; comentar no código cada exceção da allowlist (§22.4).
+- [x] Gate de cores da §22.4 (`rg ...`) retornando só as exceções.
+- [x] Verificação da fase A: as mesmas telas no escuro ficam iguais às de referência (comparação visual lado a lado; diferença só onde houver correção intencional, anotada no desvio da sprint).
+
+*Fase B — tema claro e preferência*
+- [x] Valores do tema claro em `:root[data-theme='light']` (tabela da §22.4), sombras, decorativos (`@custom-variant light`), regras de base (`color-scheme`, scrollbar, backdrop do `dialog`, `[data-theme-switching]`).
+- [x] `public/theme-init.js` + `index.html` (`<script src="/theme-init.js">` como primeiro item do `<head>`, `color-scheme` `dark light`, `theme-color`) (§22.4).
+- [x] `lib/theme.ts` com `useTheme()` (`useSyncExternalStore`, `matchMedia`, evento `storage`, `localStorage` em `try/catch`, troca sem transição) (§21.4).
+- [x] `DropdownItem.checked` (`menuitemradio` + `aria-checked` + ícone `Check`) e `ThemeMenu` em `AppLayout`, `PlatformLayout` e `PublicLayout` (§21.2).
+- [x] Revisão tela a tela no claro, ajustando **só pela camada semântica** (nunca com cor fixa na tela): tabelas e cards mobile, `Badge` de status/categoria, `Toast`, `Tooltip`, `Popover` do sino, `Dialog`/`ConfirmDialog`/`Drawer`, `Skeleton`, `ProgressBar`, `Switch`, `Checkbox`, `FileDropzone`, `Markdown` (código e listas), `PasswordStrength`, bolhas e cards do chat, `ProductImage` (fallback), estados vazio/erro.
+- [x] Atualizar `docs/frontend.md` (seção "Temas": preferência, tokens da §22.4, gate de cores, como adicionar cor nova) e a linha do design system no `CLAUDE.md` (o tema claro é a §22.4 desta PRD); `npm run docs:build` sem avisos.
+- [x] Verificação: (1) telas `/entrar`, `/cadastro`, `/esqueci-senha`, `/redefinir-senha` (link inválido), `/convite`, `/produtos` (lista, vazio, vazio por filtro, erro), `/produtos/novo` (erros de campo, upload com prévia), `/produtos/:id`, `/produtos/importar`, `/chat` (inicial, conversa com cards, resposta com falha), `/notificacoes` e popover do sino, `/tarefas`, `/tarefas/:id` (PDF, resumo, importação com erros), `/equipe` (abas e dialogs), `/configuracoes/perfil` e `/empresa`, `/plataforma`, 404, "Sem permissão", toasts e drawer mobile — em 375 e 1440 px nos **dois** temas, sem texto ilegível, borda sumida ou cor fora da §22.4; (2) com a preferência "Sistema", `page.emulateMedia({ colorScheme })` alterna o tema ao vivo sem recarregar; (3) "Claro" escolhido + recarregar com cache desabilitado e CPU 4× mais lenta → nenhum quadro escuro antes do claro (trace/vídeo do Playwright) e vice-versa; (4) troca numa aba reflete na outra; (5) `localStorage` indisponível (lançando exceção) → segue o sistema sem erro no console; (6) menu de tema operável só por teclado (setas, `Enter`, `Esc`) e anunciado como escolha única; (7) Lighthouse acessibilidade ≥ 95 em `/entrar`, `/produtos`, `/chat` e `/plataforma` nos dois temas; (8) `prefers-reduced-motion` sem animações também no claro; (9) gate `npm run lint && npm run typecheck && npm run build`.
+
+> Desvios da Sprint 14: **fase A** — no escuro só mudou o que a tabela de substituições implica: textos que eram `brand-400` (eyebrows, spinners, ícones de destaque) e `brand-200` (hover de links, campos do CSV) viraram `text-accent` (`brand-300`); o `Card` `feature` (`bg-night-800/70`) passou a `bg-surface-raised/70` (`night-850`); links que já eram `text-accent` trocaram o hover de cor por sublinhado; o contador da aba selecionada usa `bg-primary-foreground/15` (está sobre o primário; `bg-bg/15` clarearia no tema claro) — comparação pixel a pixel das 54 capturas (375/1440 px) confirmou que o resto ficou idêntico. **Sombras**: o Tailwind embute o valor das `--shadow-*` do `@theme` no utilitário (conferido no CSS gerado), então as pretas (`float`, `pill`, `card`, `panel`, `avatar`) leem variáveis `--elevation-*` da camada semântica pelo `@theme inline`, e `halo-muted` usa `--ink`. **`theme-color`**: o `theme-init.js` roda antes da `<meta name="theme-color">` existir no `<head>`, então a atualiza no `DOMContentLoaded`, e o `lib/theme.ts` a ressincroniza no `initTheme()`. `initTheme()` (chamado no `main.tsx`) registra uma vez, sem remover, os ouvintes de `matchMedia` e `storage`, para o tema acompanhar o sistema também em telas sem `ThemeMenu` (skeletons). O `Dropdown` de escolha única abre com o foco na opção marcada. ESLint ganhou um bloco para `frontend/public/*.js` (script clássico com globais de navegador). Em 375 px a busca rápida da topbar ficou mais estreita com o botão de tema. Verificação feita com scripts Playwright (fora do repositório): (1) as telas da lista nos dois temas sem texto ilegível nem borda sumida; (2) "Sistema" alterna ao vivo com `emulateMedia`; (3) com CPU 4× e cache desabilitado, nenhum quadro no tema errado (antes do CSS o canvas já segue o `color-scheme` aplicado); (4) troca numa aba reflete na outra; (5) `localStorage` lançando exceção → segue o sistema, sem erro no console; (6) menu operável por teclado (`Enter`, setas, `Esc`, foco volta ao gatilho) como `menuitemradio`; (7) Lighthouse acessibilidade 100 em `/entrar`, `/produtos`, `/chat` e `/plataforma` nos dois temas; (8) `prefers-reduced-motion` sem animações no claro; (9) gate ok. Não conferidos visualmente por falta de dado no seed: resposta do chat com falha, importação com erros e o `Switch` (não usado em nenhuma tela) — usam só a camada semântica. O `mkdocs` não está instalado na máquina: `docs:build --strict` rodou num venv temporário com `docs/requirements.txt`, sem avisos.
+
+### Sprint 15 — Landing page pública
+Ler antes: D-09, D-29, §1.4, §3, §4 (RF citados nos cards), RF-32, RNF-03, RNF-16, §21.1, §21.5, §22 (com §22.4) e as seções "shell" (hero), "navegação" (header e menu mobile), "componentes" (FAQ, CTA), "layout" e "motion" (reveal, float, flow-dash) do `design_system/design-system.html`.
+- [ ] Extrair `UserBubble`, `AssistantBubble` e `ProductCardList` de `chat-message.tsx` para `features/chat/components/chat-bubbles.tsx`, sem hooks/api; `ChatMessage` passa a usá-los sem mudar comportamento (§21.5).
+- [ ] `HomeRoute` no lugar de `HomeRedirect` e rota índice fora de `RequireAuth` (landing para anônimo e durante o carregamento do `/me`; redirecionamento para o app quando autenticado) (§21.5, D-29).
+- [ ] `features/landing`: `content.ts` (cards, passos, FAQ e roteiro da demonstração tipado com `ProductSummaryDTO`) e as seções da §21.5 na ordem: cabeçalho (com menu mobile), hero, funcionalidades, como funciona, agente de IA (fluxo `flow-dash`), perguntas (acordeão), CTA final, rodapé.
+- [ ] `ChatShowcase` com `use-showcase-script` (três cenas, etapas e streaming iguais ao chat real, altura fixa, pausa com botão, `visibilitychange`, `IntersectionObserver`, `prefers-reduced-motion` → estado final estático, `figure` + `figcaption` e conteúdo `aria-hidden`) e pílulas flutuantes ≥ 1024 px.
+- [ ] `.reveal` do DS em `globals.css` + `use-reveal`; `scroll-padding-top` e rolagem suave condicionada a `prefers-reduced-motion`.
+- [ ] `index.html` (título, description, Open Graph, `twitter:card`), `<title>` da landing, `public/robots.txt` e `public/sitemap.xml` (§21.5).
+- [ ] Atualizar `docs/frontend.md` (rota `/`, estrutura da landing, como editar textos e o roteiro em `content.ts`) e a §21.1 se algo mudar; `npm run docs:build` sem avisos.
+- [ ] Verificação: (1) anônimo em `/` vê a landing; owner logado em `/` vai para `/produtos`, superadmin para `/plataforma`; login sem `?next=` cai no app sem passar pela landing; "Sair" leva a `/entrar` e o `BrandMark` de lá abre a landing; (2) na aba de rede da landing anônima só aparecem assets, `GET /api/auth/me` e o refresh/CSRF que ele já dispara — nenhum `/socket.io` nem `/api/chat` (RNF-16); (3) a demonstração percorre as três cenas e volta à primeira; o botão pausa e retoma; troca de aba e rolagem para fora pausam; com `prefers-reduced-motion` aparece o estado final estático sem botão; leitor de tela anuncia só a legenda da figura; (4) 320, 375, 768, 1024, 1440 e 1920 px nos dois temas sem overflow horizontal, com hero empilhado < 1024 px e pílulas ocultas; (5) teclado: skip link, links do cabeçalho, menu mobile (abre, `Esc` fecha e devolve o foco, link fecha), acordeão (`Enter`/`Espaço`, `aria-expanded`), botão de pausa e CTAs, com foco visível; âncoras não ficam sob o cabeçalho fixo; (6) Lighthouse mobile em build de produção, nos dois temas, nas metas da RNF-16, com o tamanho do chunk da landing anotado; (7) regressão do chat real após a extração: enviar mensagem com streaming e cards, "Tentar novamente" numa falha e conversa antiga com cards; (8) textos revisados: pt-BR, nada que o sistema não faça, nenhum número, depoimento ou preço inventado; (9) gate `npm run lint && npm run typecheck && npm run build` e gate de cores da §22.4.
+
 ---
 
 ## 30. Definition of Done e instruções para agentes de IA
@@ -2894,7 +3048,7 @@ Procedimento documentado em `docs/backup-restore.md`: (1) escolher o backup, (2)
 - Entradas validadas com Zod de `@mini-saas/shared`; respostas no formato padrão.
 - Queries de domínio passando pelo plugin de tenant (nenhum `runAsPlatform` sem justificativa em comentário).
 - Permissão declarada no `permissions.ts` do módulo e aplicada na rota.
-- UI em pt-BR, responsiva, com loading/vazio/erro, usando apenas componentes de `components/ui` e tokens do design system.
+- UI em pt-BR, responsiva, com loading/vazio/erro, usando apenas componentes de `components/ui` e tokens do design system pela camada semântica, legível nos temas claro e escuro (§22.4).
 - Nada pesado na api (IA, PDF, CSV, email → fila).
 - Documentação em `docs/` atualizada quando o comportamento externo muda.
 - Item marcado `[x]` nesta PRD.
@@ -2906,7 +3060,7 @@ Procedimento documentado em `docs/backup-restore.md`: (1) escolher o backup, (2)
 4. Nunca leia `process.env` fora de `core/config.ts`; nunca aceite `tenantId` vindo do cliente; nunca execute LLM, PDF, CSV ou SMTP na api.
 5. Ao criar índice: declare no schema **e** crie uma migration.
 6. Ao criar rota: schema Zod em `packages/shared`, `authorize`, rate limit se for sensível, documentação em `docs/api.md`.
-7. Ao criar tela: siga os padrões da §21.4 e os tokens da §22; confira em 320 px e 1440 px.
+7. Ao criar tela: siga os padrões da §21.4 e os tokens da §22, usando só a camada semântica (nada de `white`/`night-*`/`text-brand-*` direto, §22.4); confira em 320 px e 1440 px nos temas claro e escuro.
 8. Não implemente testes automatizados (decisão do projeto); valide pelo roteiro de verificação da sprint.
 9. Ao terminar, marque os checkboxes concluídos e descreva em uma linha qualquer desvio desta PRD.
 
@@ -2926,3 +3080,6 @@ Procedimento documentado em `docs/backup-restore.md`: (1) escolher o backup, (2)
 | URL assinada | URL com expiração e assinatura HMAC para baixar/visualizar media. |
 | DNS-01 | Desafio ACME via registro TXT no DNS; necessário para certificado wildcard. |
 | start-first | Estratégia de update do Swarm que sobe a nova réplica antes de derrubar a antiga. |
+| Camada semântica | Variáveis CSS (`--bg`, `--surface`, `--ink`, `--text`, `--accent`, `--primary`...) que os componentes usam no lugar dos tokens crus do DS; cada tema define os próprios valores (§22.2, §22.4). |
+| Preferência de tema | Escolha Sistema / Claro / Escuro guardada no `localStorage` do dispositivo; "Sistema" segue `prefers-color-scheme` (D-28). |
+| Landing page | Página pública em `/` que apresenta o produto a visitantes anônimos (§21.5). |

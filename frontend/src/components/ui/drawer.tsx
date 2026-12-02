@@ -46,7 +46,7 @@ export function Drawer({
       {open && (
         <div
           className={cn(
-            'flex h-full flex-col border-white/10 bg-night-900/95 shadow-panel backdrop-blur-xl transition-transform duration-400 ease-expressive',
+            'flex h-full flex-col border-ink/10 bg-surface/95 shadow-panel backdrop-blur-xl transition-transform duration-400 ease-expressive',
             side === 'left'
               ? 'border-r starting:-translate-x-full'
               : 'border-l starting:translate-x-full',

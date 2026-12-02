@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Projeto greenfield. `PRD.md` é a **fonte única de verdade** (requisitos RF-xx, RNF-xx, decisões D-xx, sprints §29, Definition of Done §30). `backend/` e `frontend/` ainda estão vazios; a implementação segue as sprints da §29 **uma por vez, em ordem**, sem adiantar funcionalidades nem criar abstrações sem uso. Antes de cada tarefa, leia as seções da PRD citadas na sprint. Em conflito com qualquer outra fonte, valem as decisões da §2. Ao concluir, marque `[x]` na PRD e registre em uma linha qualquer desvio (nova linha na §2 se for decisão).
 
-`design_system/design-system.html` é a referência visual obrigatória: toda cor, raio, sombra, fonte e animação do frontend deve existir lá (§22).
+`design_system/design-system.html` é a referência visual obrigatória: toda cor, raio, sombra, fonte e animação do frontend deve existir lá (§22). O DS só documenta o tema escuro; o tema claro é a §22.4 da PRD (camada semântica com os mesmos tokens) — componentes e telas usam só a camada semântica (`text-fg`, `*-ink/{alfa}`, `text-accent`...), nunca `white`/`night-*`/`text-brand-*` direto.
 
 ## Comandos (raiz do monorepo npm workspaces — §8.1)
 

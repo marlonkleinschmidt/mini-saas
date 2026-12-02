@@ -6,8 +6,8 @@ const LEVELS = [
   { label: 'Muito fraca', bar: 'bg-danger', text: 'text-danger' },
   { label: 'Fraca', bar: 'bg-danger', text: 'text-danger' },
   { label: 'Média', bar: 'bg-warning', text: 'text-warning' },
-  { label: 'Boa', bar: 'bg-brand-300', text: 'text-brand-300' },
-  { label: 'Forte', bar: 'bg-brand-400', text: 'text-brand-300' },
+  { label: 'Boa', bar: 'bg-brand-300', text: 'text-accent' },
+  { label: 'Forte', bar: 'bg-brand-400', text: 'text-accent' },
 ] as const;
 
 function score(password: string): number {
@@ -30,7 +30,7 @@ export function PasswordStrength({ password, id }: { password: string; id?: stri
             key={step}
             className={cn(
               'h-1 rounded-full transition-colors duration-300',
-              level >= step ? current.bar : 'bg-white/10',
+              level >= step ? current.bar : 'bg-ink/10',
             )}
           />
         ))}

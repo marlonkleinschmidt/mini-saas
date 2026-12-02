@@ -20,7 +20,7 @@ export function ProgressBar({ value, label, showValue = false, className }: Prog
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
-        className='h-1.5 flex-1 overflow-hidden rounded-full bg-white/10'
+        className='h-1.5 flex-1 overflow-hidden rounded-full bg-ink/10'
       >
         <div
           className='h-full rounded-full bg-gradient-to-r from-brand-300 to-brand-400 transition-[width] duration-500 ease-card'

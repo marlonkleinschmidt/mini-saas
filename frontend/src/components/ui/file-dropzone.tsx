@@ -86,18 +86,18 @@ export function FileDropzone({
           'flex flex-col items-center rounded-2xl border border-dashed px-6 py-8 text-center transition-colors duration-300',
           dragging
             ? 'border-brand-400/60 bg-brand-400/[0.055]'
-            : 'border-white/15 bg-white/[0.02] hover:border-white/25',
+            : 'border-ink/15 bg-ink/[0.02] hover:border-ink/25',
           message && 'border-danger/50',
           disabled && 'opacity-50',
         )}
       >
         <span
           aria-hidden
-          className='flex size-10 items-center justify-center rounded-xl bg-brand-400/10 text-brand-400 ring-1 ring-brand-400/20'
+          className='flex size-10 items-center justify-center rounded-xl bg-brand-400/10 text-accent ring-1 ring-brand-400/20'
         >
           <Upload className='size-[18px]' />
         </span>
-        <p className='mt-4 text-sm text-white/80'>Arraste um arquivo para cá ou</p>
+        <p className='mt-4 text-sm text-ink/80'>Arraste um arquivo para cá ou</p>
         <Button
           variant='secondary'
           size='sm'

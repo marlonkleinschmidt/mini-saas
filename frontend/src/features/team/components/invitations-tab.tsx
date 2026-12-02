@@ -98,7 +98,7 @@ export function InvitationsTab({ onInvite }: { onInvite: () => void }) {
       key: 'invitedBy',
       header: 'Convidado por',
       cell: (invitation) => (
-        <span className='text-white/85'>
+        <span className='text-ink/85'>
           {invitation.invitedBy?.name ?? '—'}
           <span className='block text-xs text-fg-muted'>
             {formatDateTime(invitation.createdAt)}

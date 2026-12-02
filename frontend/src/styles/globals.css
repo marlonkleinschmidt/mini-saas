@@ -5,6 +5,10 @@
  */
 @import 'tailwindcss';
 
+/* Tema claro (§22.4, D-28). Variante permitida só em elementos decorativos e nas exceções da
+   allowlist da §22.4; componentes e telas usam a camada semântica. */
+@custom-variant light (&:where([data-theme=light], [data-theme=light] *));
+
 @theme {
   /* Tipografia */
   --font-*: initial;
@@ -78,20 +82,16 @@
   --blur-2xl: 40px;
   --blur-3xl: 64px;
 
-  /* Sombras nomeadas (§2.3 do DS: "Sombras") */
+  /* Sombras nomeadas (§2.3 do DS: "Sombras"). As pretas (float, pill, card, panel, avatar) mudam
+     com o tema e ficam na camada semântica (`--elevation-*`, expostas no `@theme inline`); as teal
+     valem nos dois temas. */
   --shadow-*: initial;
-  --shadow-float: 0 18px 38px -22px rgba(0, 0, 0, 0.95);
-  --shadow-pill: 0 16px 32px -20px rgba(0, 0, 0, 0.95);
-  --shadow-card: 0 18px 50px -28px rgba(0, 0, 0, 0.9);
-  --shadow-panel: 0 30px 80px -40px rgba(0, 0, 0, 0.95);
   --shadow-glow: 0 30px 80px -40px rgba(0, 150, 137, 0.35);
   --shadow-card-hover: 0 22px 52px -30px rgba(0, 184, 166, 0.32);
-  --shadow-avatar: 0 10px 30px -8px rgba(0, 0, 0, 0.75);
   --shadow-primary-rest: 0 0 0 0 rgba(0, 150, 137, 0.45);
   --shadow-primary: 0 8px 34px -6px rgba(0, 150, 137, 0.55);
   --shadow-primary-sm: 0 6px 24px -6px rgba(0, 150, 137, 0.6);
   --shadow-halo: 0 0 0 6px rgba(0, 184, 166, 0.12), 0 0 22px rgba(0, 184, 166, 0.22);
-  --shadow-halo-muted: 0 0 0 6px rgba(255, 255, 255, 0.04);
 
   /* Movimento (§8 do DS) */
   --ease-*: initial;
@@ -163,6 +163,8 @@
   --bg: var(--color-night-950);
   --surface: var(--color-night-900);
   --surface-raised: var(--color-night-850);
+  /* Base das sobreposições, bordas e textos com alfa (`bg-ink/5`, `border-ink/10`, `text-ink/85`). */
+  --ink: var(--color-white);
   /* O DS usa bordas de 1px em branco translúcido (§2.3), não um tom sólido de night. */
   --border: color-mix(in oklab, var(--color-white) 8%, transparent);
   --border-strong: color-mix(in oklab, var(--color-white) 15%, transparent);
@@ -173,10 +175,55 @@
   --text: var(--color-white);
   /* white/60 sobre night-950 ≈ 7,3:1 (o white/45 das descrições do DS fica no limite, 4,52:1). */
   --text-muted: color-mix(in oklab, var(--color-white) 60%, transparent);
+  /* Links, preços, ícones de destaque e eyebrows. */
+  --accent: var(--color-brand-300);
   --focus-ring: var(--color-brand-400);
   --danger: var(--color-red);
   --warning: var(--color-amber);
   --success: var(--color-brand-300);
+  /* Sombras do DS: pretas a 75–95%, feitas para o fundo escuro. */
+  --elevation-float: 0 18px 38px -22px rgba(0, 0, 0, 0.95);
+  --elevation-pill: 0 16px 32px -20px rgba(0, 0, 0, 0.95);
+  --elevation-card: 0 18px 50px -28px rgba(0, 0, 0, 0.9);
+  --elevation-panel: 0 30px 80px -40px rgba(0, 0, 0, 0.95);
+  --elevation-avatar: 0 10px 30px -8px rgba(0, 0, 0, 0.75);
+}
+
+/*
+ * Tema claro (§22.4, D-28): só tokens do `@theme` e misturas entre eles. Contrastes WCAG sobre o
+ * `--bg` claro estão na tabela da §22.4 — recalcular e atualizá-la se algum valor mudar.
+ */
+:root[data-theme='light'] {
+  /* ≈ #f5fcfb */
+  --bg: color-mix(in oklab, var(--color-brand-200) 10%, var(--color-white));
+  --surface: var(--color-white);
+  /* Separada do fundo por borda + sombra. */
+  --surface-raised: var(--color-white);
+  --ink: var(--color-night-950);
+  --border: color-mix(in oklab, var(--color-night-950) 10%, transparent);
+  --border-strong: color-mix(in oklab, var(--color-night-950) 18%, transparent);
+  /* --primary, --primary-hover e --primary-foreground iguais aos do escuro (night-950 sobre
+     brand-400 = 5,3:1; brand-400 contra o fundo = 3,5:1). */
+  /* 18,8:1 */
+  --text: var(--color-night-950);
+  /* 7,3:1 */
+  --text-muted: color-mix(in oklab, var(--color-night-950) 65%, transparent);
+  /* 8,9:1 (6,0:1 sobre brand-400/10) */
+  --accent: var(--color-brand-700);
+  /* 6,5:1 */
+  --focus-ring: var(--color-brand-600);
+  /* ≈ #a0433c, 6,0:1 */
+  --danger: color-mix(in oklab, var(--color-red) 65%, var(--color-night-950));
+  /* ≈ #8c6b35, 4,7:1 */
+  --warning: color-mix(in oklab, var(--color-amber) 60%, var(--color-night-950));
+  /* 8,9:1 */
+  --success: var(--color-brand-700);
+  /* Mesma geometria do DS com night-950 a 8–18%. */
+  --elevation-float: 0 18px 38px -22px color-mix(in oklab, var(--color-night-950) 16%, transparent);
+  --elevation-pill: 0 16px 32px -20px color-mix(in oklab, var(--color-night-950) 16%, transparent);
+  --elevation-card: 0 18px 50px -28px color-mix(in oklab, var(--color-night-950) 12%, transparent);
+  --elevation-panel: 0 30px 80px -40px color-mix(in oklab, var(--color-night-950) 18%, transparent);
+  --elevation-avatar: 0 10px 30px -8px color-mix(in oklab, var(--color-night-950) 14%, transparent);
 }
 
 /* Expõe a camada semântica como utilitários (`bg-surface`, `border-line`, `text-fg-muted`...). */
@@ -184,6 +231,7 @@
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-raised: var(--surface-raised);
+  --color-ink: var(--ink);
   --color-line: var(--border);
   --color-line-strong: var(--border-strong);
   --color-primary: var(--primary);
@@ -191,15 +239,28 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-fg: var(--text);
   --color-fg-muted: var(--text-muted);
+  --color-accent: var(--accent);
   --color-focus: var(--focus-ring);
   --color-danger: var(--danger);
   --color-warning: var(--warning);
   --color-success: var(--success);
+
+  --shadow-float: var(--elevation-float);
+  --shadow-pill: var(--elevation-pill);
+  --shadow-card: var(--elevation-card);
+  --shadow-panel: var(--elevation-panel);
+  --shadow-avatar: var(--elevation-avatar);
+  /* Anel neutro do DS (branco 4% no escuro). */
+  --shadow-halo-muted: 0 0 0 6px color-mix(in oklab, var(--ink) 4%, transparent);
 }
 
-/* Utilitários de superfície do DS (`.glow-radial`, `.surface-cta`). */
+/* Utilitários de superfície do DS (`.glow-radial`, `.surface-cta`). No claro os gradientes teal
+   têm metade da opacidade: sobre fundo claro ficariam fortes demais (§22.4). */
 @utility glow-radial {
   background: radial-gradient(60% 60% at 50% 0, #0096894d, #0000 70%);
+  @variant light {
+    background: radial-gradient(60% 60% at 50% 0, #00968926, #0000 70%);
+  }
 }
 
 @utility surface-cta {
@@ -210,18 +271,42 @@
       color-mix(in oklab, var(--color-brand-700) 55%, var(--color-night-950)) 0%,
       var(--color-night-950) 100%
     );
+  @variant light {
+    background:
+      radial-gradient(55% 80% at 50% 0%, #00b8a61c, transparent 72%),
+      linear-gradient(
+        180deg,
+        color-mix(in oklab, var(--color-brand-200) 55%, var(--bg)) 0%,
+        var(--bg) 100%
+      );
+  }
 }
 
 /* Glow de seção (`bg-[radial-gradient(45%_55%_at_25%_0%,...)]` no DS). */
 @utility glow-section {
   background: radial-gradient(45% 55% at 25% 0%, rgba(0, 150, 137, 0.2), transparent 70%);
+  @variant light {
+    background: radial-gradient(45% 55% at 25% 0%, rgba(0, 150, 137, 0.1), transparent 70%);
+  }
 }
 
 @layer base {
   html {
     color-scheme: dark;
-    scrollbar-color: var(--color-brand-600) var(--color-night-950);
+    scrollbar-color: var(--color-brand-600) var(--bg);
     -webkit-tap-highlight-color: transparent;
+  }
+
+  html[data-theme='light'] {
+    color-scheme: light;
+  }
+
+  /* Troca de tema instantânea (RNF-15): `lib/theme.ts` marca o <html> por um quadro para que as
+     `transition-colors` dos componentes não animem a mudança de cores. */
+  [data-theme-switching] *,
+  [data-theme-switching] *::before,
+  [data-theme-switching] *::after {
+    transition: none !important;
   }
 
   body {
@@ -247,6 +332,10 @@
   dialog::backdrop {
     background: color-mix(in oklab, var(--color-night-950) 75%, transparent);
     backdrop-filter: blur(var(--blur-sm));
+  }
+
+  [data-theme='light'] dialog::backdrop {
+    background: color-mix(in oklab, var(--color-night-950) 35%, transparent);
   }
 }
 

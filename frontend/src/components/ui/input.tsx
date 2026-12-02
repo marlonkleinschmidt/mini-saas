@@ -33,7 +33,7 @@ export function Input({ className, leadingIcon, trailing, ...props }: InputProps
       {leadingIcon && (
         <span
           aria-hidden
-          className='pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-white/50 [&_svg]:size-4'
+          className='pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-ink/50 [&_svg]:size-4'
         >
           {leadingIcon}
         </span>

@@ -54,7 +54,7 @@ export function UserMenu() {
           {...props}
           type='button'
           aria-label={`Menu do usuário: ${user.name}`}
-          className='flex min-h-11 min-w-0 items-center gap-3 rounded-full py-1 pr-2 pl-1 text-left transition-colors outline-none hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-focus md:pl-3'
+          className='flex min-h-11 min-w-0 items-center gap-3 rounded-full py-1 pr-2 pl-1 text-left transition-colors outline-none hover:bg-ink/5 focus-visible:ring-2 focus-visible:ring-focus md:pl-3'
         >
           <span className='hidden min-w-0 text-right md:block'>
             <span className='block truncate text-[13px] font-semibold text-fg'>{user.name}</span>
@@ -65,7 +65,7 @@ export function UserMenu() {
           ) : (
             <Avatar name={user.name} size='sm' />
           )}
-          <ChevronDown aria-hidden className='size-4 shrink-0 text-white/60' />
+          <ChevronDown aria-hidden className='size-4 shrink-0 text-ink/60' />
         </button>
       )}
     />

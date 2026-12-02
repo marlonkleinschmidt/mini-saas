@@ -42,7 +42,7 @@ const columns: TableColumn<TaskDTO>[] = [
     cell: (task) => (
       <Link
         to={`/tarefas/${task.id}`}
-        className='font-medium text-fg underline-offset-4 hover:text-brand-300 hover:underline'
+        className='font-medium text-fg underline-offset-4 hover:text-accent hover:underline'
       >
         {TASK_TYPE_LABELS[task.type]}
       </Link>

@@ -23,7 +23,7 @@ export function ProductImage({ image, alt, className }: ProductImageProps) {
         role='img'
         aria-label={failed ? `Imagem indisponível: ${alt}` : `Sem imagem: ${alt}`}
         className={cn(
-          'flex items-center justify-center overflow-hidden rounded-xl bg-white/[0.04] text-white/40 ring-1 ring-white/[0.06]',
+          'flex items-center justify-center overflow-hidden rounded-xl bg-ink/[0.04] text-ink/40 ring-1 ring-ink/[0.06]',
           className,
         )}
       >
@@ -46,7 +46,7 @@ export function ProductImage({ image, alt, className }: ProductImageProps) {
       referrerPolicy='no-referrer'
       onError={() => setFailedUrl(image.url)}
       className={cn(
-        'overflow-hidden rounded-xl bg-white/[0.04] object-cover ring-1 ring-white/[0.06]',
+        'overflow-hidden rounded-xl bg-ink/[0.04] object-cover ring-1 ring-ink/[0.06]',
         className,
       )}
     />

@@ -22,7 +22,7 @@ export function Checkbox({ label, description, className, id, ...props }: Checkb
         {...props}
       />
       <div className='grid gap-0.5'>
-        <label htmlFor={inputId} className='cursor-pointer text-sm leading-snug text-white/85'>
+        <label htmlFor={inputId} className='cursor-pointer text-sm leading-snug text-ink/85'>
           {label}
         </label>
         {description && (

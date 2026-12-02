@@ -62,7 +62,7 @@ export function Tabs<T extends string>({
         role='tablist'
         aria-label={label}
         onKeyDown={onKeyDown}
-        className='flex items-center gap-1 overflow-x-auto border-b border-white/[0.07] pb-2.5'
+        className='flex items-center gap-1 overflow-x-auto border-b border-ink/[0.07] pb-2.5'
       >
         {items.map((item, index) => {
           const selected = index === activeIndex;
@@ -82,8 +82,8 @@ export function Tabs<T extends string>({
               className={cn(
                 'inline-flex min-h-9 items-center gap-2 rounded-full px-3.5 py-1.5 text-[13px] font-medium whitespace-nowrap transition-all duration-300 outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-bg pointer-coarse:min-h-11',
                 selected
-                  ? 'bg-brand-400 text-night-950'
-                  : 'text-white/60 hover:bg-white/5 hover:text-white/85',
+                  ? 'bg-brand-400 text-primary-foreground'
+                  : 'text-ink/60 hover:bg-ink/5 hover:text-ink/85',
               )}
             >
               {item.label}
@@ -91,7 +91,7 @@ export function Tabs<T extends string>({
                 <span
                   className={cn(
                     'rounded-full px-1.5 text-[11px] tabular-nums',
-                    selected ? 'bg-night-950/15' : 'bg-white/[0.06]',
+                    selected ? 'bg-primary-foreground/15' : 'bg-ink/[0.06]',
                   )}
                 >
                   {item.count}

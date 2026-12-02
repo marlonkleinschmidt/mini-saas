@@ -65,11 +65,11 @@ export function FormField({
       <div className={cn('grid content-start gap-2', className)}>
         <label
           htmlFor={controlId}
-          className={cn('text-sm font-medium text-white/80', hideLabel && 'sr-only')}
+          className={cn('text-sm font-medium text-ink/80', hideLabel && 'sr-only')}
         >
           {label}
           {required && (
-            <span aria-hidden className='ml-0.5 text-brand-300'>
+            <span aria-hidden className='ml-0.5 text-accent'>
               *
             </span>
           )}

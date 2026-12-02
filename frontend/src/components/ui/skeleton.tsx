@@ -2,7 +2,7 @@ import { cn } from '../../lib/cn';
 
 /** Bloco de carregamento. O DS não tem skeleton nem animação de pulso: bloco estático white/[0.06]. */
 export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden className={cn('rounded-xl bg-white/[0.06]', className)} />;
+  return <div aria-hidden className={cn('rounded-xl bg-ink/[0.06]', className)} />;
 }
 
 /** Esqueleto genérico de página: cabeçalho + linhas. Anuncia o carregamento uma vez. */

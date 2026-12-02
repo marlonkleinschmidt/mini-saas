@@ -67,7 +67,7 @@ function SummaryResult({ summary }: { summary: string }) {
           Copiar
         </Button>
       </CardHeader>
-      <CardContent className='text-[15px] leading-relaxed text-white/85'>
+      <CardContent className='text-[15px] leading-relaxed text-ink/85'>
         <Markdown content={summary} />
       </CardContent>
     </Card>
@@ -76,8 +76,8 @@ function SummaryResult({ summary }: { summary: string }) {
 
 function Stat({ label, value, tone }: { label: string; value: number; tone?: 'danger' }) {
   return (
-    <div className='rounded-2xl border border-white/[0.07] bg-white/[0.02] px-4 py-3'>
-      <p className='text-[11px] font-semibold tracking-[0.22em] text-white/60 uppercase'>{label}</p>
+    <div className='rounded-2xl border border-ink/[0.07] bg-ink/[0.02] px-4 py-3'>
+      <p className='text-[11px] font-semibold tracking-[0.22em] text-ink/60 uppercase'>{label}</p>
       <p
         className={
           tone === 'danger' && value > 0

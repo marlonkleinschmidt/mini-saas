@@ -7,8 +7,8 @@ import type { ComponentProps } from 'react';
 // §6.1 do DS — "Botões de ícone": circular h-9 w-9 com borda white/10. Em ponteiros grossos cresce
 // para 44 px (§21.4).
 const variants = {
-  outline: 'border border-white/10 text-white/80 hover:bg-white/5 hover:text-fg',
-  ghost: 'text-fg-muted hover:bg-white/5 hover:text-fg',
+  outline: 'border border-ink/10 text-ink/80 hover:bg-ink/5 hover:text-fg',
+  ghost: 'text-fg-muted hover:bg-ink/5 hover:text-fg',
   primary: 'bg-primary text-primary-foreground hover:bg-primary-hover hover:shadow-primary-sm',
 } as const;
 

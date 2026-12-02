@@ -19,6 +19,7 @@ import { cn } from '../../lib/cn';
 
 import { BrandMark } from './brand-mark';
 import { SkipLink } from './skip-link';
+import { ThemeMenu } from './theme-menu';
 
 import type { Permission } from '@mini-saas/shared';
 
@@ -58,8 +59,8 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
               cn(
                 'flex min-h-11 items-center gap-3 rounded-2xl px-4 text-[14px] font-medium transition-colors',
                 isActive
-                  ? 'bg-brand-400/10 text-brand-300 ring-1 ring-brand-400/20'
-                  : 'text-white/70 hover:bg-white/5 hover:text-fg',
+                  ? 'bg-brand-400/10 text-accent ring-1 ring-brand-400/20'
+                  : 'text-ink/70 hover:bg-ink/5 hover:text-fg',
               )
             }
           >
@@ -116,7 +117,7 @@ export function AppLayout() {
     <div className={cn('min-h-dvh lg:pl-64', fullScreen && 'flex h-dvh flex-col')}>
       <SkipLink />
 
-      <aside className='fixed inset-y-0 left-0 hidden w-64 flex-col border-r border-white/[0.06] bg-night-950 lg:flex'>
+      <aside className='fixed inset-y-0 left-0 hidden w-64 flex-col border-r border-ink/[0.06] bg-bg lg:flex'>
         <div className='flex h-16 items-center px-6'>
           <BrandMark to='/produtos' />
         </div>
@@ -133,7 +134,7 @@ export function AppLayout() {
         <SidebarNav onNavigate={() => setDrawerOpen(false)} />
       </Drawer>
 
-      <header className='sticky top-0 z-30 border-b border-white/[0.07] bg-night-900/50 backdrop-blur-md'>
+      <header className='sticky top-0 z-30 border-b border-ink/[0.07] bg-surface/50 backdrop-blur-md'>
         <div className='flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8'>
           <IconButton
             label='Abrir menu'
@@ -145,6 +146,7 @@ export function AppLayout() {
           </IconButton>
           <QuickSearch />
           <div className='ml-auto flex items-center gap-2'>
+            <ThemeMenu />
             <NotificationBell />
             <UserMenu />
           </div>
@@ -174,7 +176,7 @@ export function AppLayoutSkeleton() {
     <div className='min-h-dvh lg:pl-64'>
       <aside
         aria-hidden
-        className='fixed inset-y-0 left-0 hidden w-64 flex-col gap-3 border-r border-white/[0.06] p-6 lg:flex'
+        className='fixed inset-y-0 left-0 hidden w-64 flex-col gap-3 border-r border-ink/[0.06] p-6 lg:flex'
       >
         <Skeleton className='h-8 w-32' />
         <div className='mt-6 grid gap-2'>
@@ -185,7 +187,7 @@ export function AppLayoutSkeleton() {
       </aside>
       <div
         aria-hidden
-        className='flex h-16 items-center gap-3 border-b border-white/[0.07] px-4 sm:px-6 lg:px-8'
+        className='flex h-16 items-center gap-3 border-b border-ink/[0.07] px-4 sm:px-6 lg:px-8'
       >
         <Skeleton className='h-11 w-full max-w-md' />
       </div>

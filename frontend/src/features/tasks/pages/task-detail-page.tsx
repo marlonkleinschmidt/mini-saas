@@ -42,10 +42,8 @@ function TaskNotFound() {
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className='grid gap-1'>
-      <dt className='text-[11px] font-semibold tracking-[0.22em] text-white/60 uppercase'>
-        {label}
-      </dt>
-      <dd className='text-sm text-white/85'>{children}</dd>
+      <dt className='text-[11px] font-semibold tracking-[0.22em] text-ink/60 uppercase'>{label}</dt>
+      <dd className='text-sm text-ink/85'>{children}</dd>
     </div>
   );
 }

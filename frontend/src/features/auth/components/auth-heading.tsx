@@ -18,4 +18,4 @@ export function AuthFooter({ children }: { children: ReactNode }) {
 }
 
 export const authLinkClasses =
-  'font-medium text-brand-300 underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-focus';
+  'font-medium text-accent underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-focus';

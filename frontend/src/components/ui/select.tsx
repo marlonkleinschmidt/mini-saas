@@ -38,7 +38,7 @@ export function Select({ options, placeholder, className, ...props }: SelectProp
       </select>
       <ChevronDown
         aria-hidden
-        className='pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-white/60'
+        className='pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-ink/60'
       />
     </div>
   );
